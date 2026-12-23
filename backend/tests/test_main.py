@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from google.genai.errors import APIError
 
 from backend.app.main import app
 
@@ -75,3 +76,163 @@ def test_chat_endpoint_rejects_empty_message():
     )
 
     assert response.status_code == 422
+
+
+def test_chat_endpoint_handles_gemini_quota_error():
+    with (
+        patch("backend.app.main.Settings") as mock_settings,
+        patch("backend.app.main.create_gemini_client"),
+        patch("backend.app.main.GeminiService") as mock_service,
+    ):
+        mock_settings.return_value.gemini_api_key = "test-api-key"
+        mock_settings.return_value.gemini_model = "gemini-test-model"
+
+        mock_service.return_value.generate_response.side_effect = APIError(
+            code=429,
+            response_json={
+                "message": "Gemini quota exceeded.",
+                "status": "RESOURCE_EXHAUSTED",
+            },
+        )
+
+        test_client = TestClient(
+            app,
+            raise_server_exceptions=False,
+        )
+
+        response = test_client.post(
+            "/api/v1/chat",
+            json={
+                "message": "Where is my order ORD-1001?",
+            },
+        )
+
+    assert response.status_code == 503
+
+    assert response.json() == {
+        "detail": "AI service is temporarily unavailable.",
+    }
+
+def test_chat_endpoint_handles_other_gemini_api_errors():
+    with (
+        patch("backend.app.main.Settings") as mock_settings,
+        patch("backend.app.main.create_gemini_client"),
+        patch("backend.app.main.GeminiService") as mock_service,
+    ):
+        mock_settings.return_value.gemini_api_key = "test-api-key"
+        mock_settings.return_value.gemini_model = "gemini-test-model"
+
+        mock_service.return_value.generate_response.side_effect = APIError(
+            code=401,
+            response_json={
+                "message": "Invalid Gemini API key.",
+                "status": "UNAUTHENTICATED",
+            },
+        )
+
+        test_client = TestClient(
+            app,
+            raise_server_exceptions=False,
+        )
+
+        response = test_client.post(
+            "/api/v1/chat",
+            json={
+                "message": "Where is my order ORD-1001?",
+            },
+        )
+
+    assert response.status_code == 502
+
+    assert response.json() == {
+        "detail": "AI service request failed.",
+    }
+
+def test_chat_endpoint_handles_invalid_gemini_response():
+    with (
+        patch("backend.app.main.Settings") as mock_settings,
+        patch("backend.app.main.create_gemini_client"),
+        patch("backend.app.main.GeminiService") as mock_service,
+    ):
+        mock_settings.return_value.gemini_api_key = "test-api-key"
+        mock_settings.return_value.gemini_model = "gemini-test-model"
+
+        mock_service.return_value.generate_response.side_effect = ValueError(
+            "Gemini returned no response candidates."
+        )
+
+        test_client = TestClient(
+            app,
+            raise_server_exceptions=False,
+        )
+
+        response = test_client.post(
+            "/api/v1/chat",
+            json={
+                "message": "Where is my order ORD-1001?",
+            },
+        )
+
+    assert response.status_code == 502
+
+    assert response.json() == {
+        "detail": "AI service returned an invalid response.",
+    }
+
+def test_chat_endpoint_handles_missing_api_configuration():
+    with (
+        patch("backend.app.main.Settings") as mock_settings,
+        patch("backend.app.main.create_gemini_client") as mock_client,
+    ):
+        mock_settings.side_effect = ValueError(
+            "GEMINI_API_KEY is required."
+        )
+
+        test_client = TestClient(
+            app,
+            raise_server_exceptions=False,
+        )
+
+        response = test_client.post(
+            "/api/v1/chat",
+            json={
+                "message": "Where is my order ORD-1001?",
+            },
+        )
+
+    assert response.status_code == 503
+
+    assert response.json() == {
+        "detail": "AI service is not configured.",
+    }
+
+    mock_client.assert_not_called()
+
+def test_chat_endpoint_does_not_hide_unexpected_errors():
+    with (
+        patch("backend.app.main.Settings") as mock_settings,
+        patch("backend.app.main.create_gemini_client"),
+        patch("backend.app.main.GeminiService") as mock_service,
+    ):
+        mock_settings.return_value.gemini_api_key = "test-api-key"
+        mock_settings.return_value.gemini_model = "gemini-test-model"
+
+        mock_service.return_value.generate_response.side_effect = RuntimeError(
+            "Unexpected application failure."
+        )
+
+        test_client = TestClient(
+            app,
+            raise_server_exceptions=False,
+        )
+
+        response = test_client.post(
+            "/api/v1/chat",
+            json={
+                "message": "Where is my order ORD-1001?",
+            },
+        )
+
+    assert response.status_code == 500
+
+    assert response.text == "Internal Server Error"
