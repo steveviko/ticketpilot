@@ -37,6 +37,11 @@ def test_reject_missing_database_environment_variable(monkeypatch):
     set_database_environment(monkeypatch)
     monkeypatch.delenv("DB_PASSWORD")
 
+    monkeypatch.setattr(
+        "backend.app.config.load_dotenv",
+        lambda *args, **kwargs: None,
+    )    
+
     with pytest.raises(ValueError, match="DB_PASSWORD"):
         DatabaseSettings()
 
