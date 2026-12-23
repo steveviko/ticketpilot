@@ -1,19 +1,42 @@
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from google.genai.errors import APIError
 from pydantic import BaseModel, Field
 
-from backend.app.config import Settings
+from backend.app.config import DatabaseSettings, Settings
+from backend.app.database import (
+    create_database_engine,
+    create_session_factory,
+)
 from backend.app.services.gemini_client import create_gemini_client
 from backend.app.services.gemini_service import GeminiService
 
 logger = logging.getLogger(__name__)
 
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
+    database_settings = DatabaseSettings()
+
+    engine = create_database_engine(
+        database_settings.database_url,
+    )
+
+    try:
+        application.state.engine = engine
+        application.state.session_factory = create_session_factory(engine)
+
+        yield
+    finally:
+        engine.dispose()
+
 app = FastAPI(
     title="TicketPilot API",
     description="AI-powered customer support ticket triage.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 

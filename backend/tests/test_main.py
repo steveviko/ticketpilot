@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 from google.genai.errors import APIError
@@ -236,3 +236,38 @@ def test_chat_endpoint_does_not_hide_unexpected_errors():
     assert response.status_code == 500
 
     assert response.text == "Internal Server Error"
+
+def test_app_lifespan_initializes_and_disposes_database_resources():
+    mock_settings = MagicMock()
+    mock_settings.database_url = "postgresql+psycopg://test:test@localhost/test"
+
+    mock_engine = MagicMock()
+    mock_session_factory = MagicMock()
+
+    with (
+        patch(
+            "backend.app.main.DatabaseSettings",
+            return_value=mock_settings,
+        ),
+        patch(
+            "backend.app.main.create_database_engine",
+            return_value=mock_engine,
+        ) as mock_create_engine,
+        patch(
+            "backend.app.main.create_session_factory",
+            return_value=mock_session_factory,
+        ) as mock_create_session_factory,
+    ):
+        with TestClient(app):
+            assert app.state.engine is mock_engine
+            assert app.state.session_factory is mock_session_factory
+
+        mock_create_engine.assert_called_once_with(
+            mock_settings.database_url,
+        )
+
+        mock_create_session_factory.assert_called_once_with(
+            mock_engine,
+        )
+
+        mock_engine.dispose.assert_called_once()
