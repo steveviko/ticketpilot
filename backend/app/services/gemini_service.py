@@ -24,9 +24,23 @@ class GeminiService:
                 tools=[tool],
             ),
         )
+        if not response.candidates:
+            raise ValueError(
+                "Gemini returned no response candidates."
+            )
 
         candidate = response.candidates[0]
         model_content = candidate.content
+
+        if model_content is None:
+            raise ValueError(
+                "Gemini returned no response content."
+            )
+
+        if not model_content.parts:
+            raise ValueError(
+                "Gemini returned no response parts."
+            )
 
         function_call = next(
             (
@@ -38,7 +52,14 @@ class GeminiService:
         )
 
         if function_call is None:
-            return model_content.parts[0].text
+            response_text = model_content.parts[0].text
+
+            if not response_text:
+                raise ValueError(
+                    "Gemini returned no response text."
+                )
+
+            return response_text
 
         function_response = execute_function_call(function_call)
 
@@ -68,4 +89,29 @@ class GeminiService:
             ),
         )
 
-        return final_response.candidates[0].content.parts[0].text
+        if not final_response.candidates:
+            raise ValueError(
+                "Gemini returned no response candidates."
+            )
+
+        final_candidate = final_response.candidates[0]
+        final_content = final_candidate.content
+
+        if final_content is None:
+            raise ValueError(
+                "Gemini returned no response content."
+            )
+
+        if not final_content.parts:
+            raise ValueError(
+                "Gemini returned no response parts."
+            )
+
+        final_text = final_content.parts[0].text
+
+        if not final_text:
+            raise ValueError(
+                "Gemini returned no response text."
+            )
+
+        return final_text
