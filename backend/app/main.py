@@ -1,8 +1,9 @@
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from google.genai.errors import APIError
 from pydantic import BaseModel, Field
 
@@ -11,11 +12,15 @@ from backend.app.database import (
     create_database_engine,
     create_session_factory,
 )
+from backend.app.dependencies import get_current_agent
+from backend.app.models.agent import Agent
+from backend.app.routes.auth import router as auth_router
 from backend.app.routes.tickets import router as tickets_router
 from backend.app.services.gemini_client import create_gemini_client
 from backend.app.services.gemini_service import GeminiService
 
 logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
@@ -33,6 +38,7 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
     finally:
         engine.dispose()
 
+
 app = FastAPI(
     title="TicketPilot API",
     description="AI-powered customer support ticket triage.",
@@ -40,7 +46,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.include_router(auth_router)
 app.include_router(tickets_router)
+
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
@@ -51,7 +59,10 @@ class ChatResponse(BaseModel):
 
 
 @app.post("/api/v1/chat", response_model=ChatResponse)
-def chat(request: ChatRequest) -> ChatResponse:
+def chat(
+    request: ChatRequest,
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
+) -> ChatResponse:
     try:
         settings = Settings()
     except ValueError:

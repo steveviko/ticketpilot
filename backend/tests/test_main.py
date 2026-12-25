@@ -1,11 +1,27 @@
+
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 from google.genai.errors import APIError
 
+from backend.app.dependencies import get_current_agent
 from backend.app.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def authenticate_chat_tests():
+    """Simulate an authenticated agent for every test in this module."""
+    previous_overrides = app.dependency_overrides.copy()
+
+    app.dependency_overrides[get_current_agent] = lambda: MagicMock()
+
+    yield
+
+    app.dependency_overrides.clear()
+    app.dependency_overrides.update(previous_overrides)
 
 
 def test_chat_endpoint_returns_ai_response():
@@ -67,6 +83,7 @@ def test_chat_endpoint_rejects_non_string_message():
 
     assert response.status_code == 422
 
+
 def test_chat_endpoint_rejects_empty_message():
     response = client.post(
         "/api/v1/chat",
@@ -113,6 +130,7 @@ def test_chat_endpoint_handles_gemini_quota_error():
         "detail": "AI service is temporarily unavailable.",
     }
 
+
 def test_chat_endpoint_handles_other_gemini_api_errors():
     with (
         patch("backend.app.main.Settings") as mock_settings,
@@ -148,6 +166,7 @@ def test_chat_endpoint_handles_other_gemini_api_errors():
         "detail": "AI service request failed.",
     }
 
+
 def test_chat_endpoint_handles_invalid_gemini_response():
     with (
         patch("backend.app.main.Settings") as mock_settings,
@@ -179,6 +198,7 @@ def test_chat_endpoint_handles_invalid_gemini_response():
         "detail": "AI service returned an invalid response.",
     }
 
+
 def test_chat_endpoint_handles_missing_api_configuration():
     with (
         patch("backend.app.main.Settings") as mock_settings,
@@ -208,6 +228,7 @@ def test_chat_endpoint_handles_missing_api_configuration():
 
     mock_client.assert_not_called()
 
+
 def test_chat_endpoint_does_not_hide_unexpected_errors():
     with (
         patch("backend.app.main.Settings") as mock_settings,
@@ -234,8 +255,8 @@ def test_chat_endpoint_does_not_hide_unexpected_errors():
         )
 
     assert response.status_code == 500
-
     assert response.text == "Internal Server Error"
+
 
 def test_app_lifespan_initializes_and_disposes_database_resources():
     mock_settings = MagicMock()

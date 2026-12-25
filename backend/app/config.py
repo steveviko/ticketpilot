@@ -65,4 +65,45 @@ class DatabaseSettings:
             port=database_port,
             database=os.environ["DB_NAME"],
         )
-        
+
+class AuthSettings:
+    def __init__(self) -> None:
+        project_root = Path(__file__).resolve().parents[2]
+
+        load_dotenv(project_root / ".env")
+
+        secret_key = os.getenv("JWT_SECRET_KEY")
+
+        if not secret_key:
+            raise ValueError("JWT_SECRET_KEY is required.")
+
+        if len(secret_key) < 32:
+            raise ValueError(
+                "JWT_SECRET_KEY must contain at least 32 characters."
+            )
+
+        self.jwt_secret_key = secret_key
+
+        self.jwt_algorithm = os.getenv(
+            "JWT_ALGORITHM",
+            "HS256",
+        )
+
+        expiration = os.getenv(
+            "JWT_ACCESS_TOKEN_EXPIRE_MINUTES",
+            "30",
+        )
+
+        try:
+            expiration_minutes = int(expiration)
+        except ValueError:
+            raise ValueError(
+                "JWT_ACCESS_TOKEN_EXPIRE_MINUTES must be a positive integer."
+            ) from None
+
+        if expiration_minutes <= 0:
+            raise ValueError(
+                "JWT_ACCESS_TOKEN_EXPIRE_MINUTES must be a positive integer."
+            )
+
+        self.jwt_access_token_expire_minutes = expiration_minutes

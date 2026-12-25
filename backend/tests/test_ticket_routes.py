@@ -334,7 +334,7 @@ def test_get_ticket_messages_requires_agent_authentication(client):
 
     assert response.status_code == 401
     assert response.json() == {
-        "detail": "Agent authentication required",
+        "detail": "Invalid or missing authentication credentials.",
     }
 
 
@@ -467,7 +467,7 @@ def test_create_message_requires_agent_authentication(
 
     assert response.status_code == 401
     assert response.json() == {
-        "detail": "Agent authentication required",
+        "detail": "Invalid or missing authentication credentials.",
     }
 
 
@@ -476,7 +476,7 @@ def test_list_tickets_requires_agent_authentication(client):
 
     assert response.status_code == 401
     assert response.json() == {
-        "detail": "Agent authentication required",
+        "detail": "Invalid or missing authentication credentials.",
     }
 
 
@@ -485,5 +485,5 @@ def test_get_ticket_requires_agent_authentication(client):
 
     assert response.status_code == 401
     assert response.json() == {
-        "detail": "Agent authentication required",
+        "detail": "Invalid or missing authentication credentials.",
     }
