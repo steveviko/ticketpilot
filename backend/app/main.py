@@ -11,6 +11,7 @@ from backend.app.database import (
     create_database_engine,
     create_session_factory,
 )
+from backend.app.routes.tickets import router as tickets_router
 from backend.app.services.gemini_client import create_gemini_client
 from backend.app.services.gemini_service import GeminiService
 
@@ -39,6 +40,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.include_router(tickets_router)
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
