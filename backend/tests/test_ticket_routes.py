@@ -598,3 +598,84 @@ def test_update_ticket_status_requires_agent_authentication(
     )
 
     assert response.status_code == 401
+
+def test_update_ticket_priority_changes_priority_and_records_event(agent_client, db_session, sample_tickets):
+    response = agent_client.patch(
+        "/api/v1/tickets/1/priority",
+        json={"priority": "urgent"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["priority"] == "urgent"
+
+    ticket = db_session.get(Ticket, 1)
+    assert ticket.priority == TicketPriority.URGENT
+
+    event = db_session.scalar(
+        select(TicketEvent).where(
+            TicketEvent.ticket_id == 1,
+            TicketEvent.event_type == TicketEventType.PRIORITY_CHANGED,
+        )
+    )
+
+    assert event is not None
+    assert event.old_value == "normal"
+    assert event.new_value == "urgent"
+    assert event.actor_type == TicketEventActorType.AGENT
+    assert event.actor_id is not None
+
+
+def test_update_ticket_priority_does_not_record_event_when_unchanged(
+    agent_client,
+    db_session,
+    sample_tickets,
+):
+    response = agent_client.patch(
+        "/api/v1/tickets/1/priority",
+        json={"priority": "normal"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["priority"] == "normal"
+
+    event_count = db_session.scalar(
+        select(func.count())
+        .select_from(TicketEvent)
+        .where(
+            TicketEvent.ticket_id == 1,
+            TicketEvent.event_type == TicketEventType.PRIORITY_CHANGED,
+        )
+    )
+
+    assert event_count == 0
+
+
+def test_update_ticket_priority_returns_404_for_missing_ticket(agent_client):
+    response = agent_client.patch(
+        "/api/v1/tickets/999/priority",
+        json={"priority": "high"},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Ticket not found"}
+
+
+def test_update_ticket_priority_rejects_invalid_priority(agent_client):
+    response = agent_client.patch(
+        "/api/v1/tickets/1/priority",
+        json={"priority": "critical"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_update_ticket_priority_requires_authentication(client):
+    response = client.patch(
+        "/api/v1/tickets/1/priority",
+        json={"priority": "high"},
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid or missing authentication credentials."
+    }

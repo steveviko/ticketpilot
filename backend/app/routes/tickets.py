@@ -19,6 +19,7 @@ from backend.app.models.ticket_event import (
 )
 from backend.app.schemas.message import MessageCreate, MessageResponse
 from backend.app.schemas.ticket import TicketListResponse, TicketResponse
+from backend.app.schemas.ticket_priority import TicketPriorityUpdate
 from backend.app.schemas.ticket_status import TicketStatusUpdate
 
 router = APIRouter(
@@ -186,3 +187,46 @@ def create_ticket_message(
     db.refresh(message)
 
     return MessageResponse.model_validate(message)
+
+@router.patch(
+    "/{ticket_id}/priority",
+    response_model=TicketResponse,
+)
+def update_ticket_priority(
+    ticket_id: int,
+    priority_data: TicketPriorityUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
+) -> TicketResponse:
+    statement = (
+        select(Ticket)
+        .options(joinedload(Ticket.customer))
+        .where(Ticket.id == ticket_id)
+    )
+    ticket = db.scalar(statement)
+
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ticket not found",
+        )
+
+    old_priority = ticket.priority
+    new_priority = priority_data.priority
+
+    if old_priority != new_priority:
+        event = TicketEvent(
+            ticket_id=ticket.id,
+            actor_id=current_agent.id,
+            event_type=TicketEventType.PRIORITY_CHANGED,
+            old_value=old_priority.value,
+            new_value=new_priority.value,
+            actor_type=TicketEventActorType.AGENT,
+        )
+
+        ticket.priority = new_priority
+        db.add(event)
+        db.commit()
+        db.refresh(ticket)
+
+    return TicketResponse.model_validate(ticket)
