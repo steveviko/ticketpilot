@@ -2,13 +2,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.app.database import Base
 from backend.app.dependencies import get_current_agent, get_db
 from backend.app.main import app
+from backend.app.models.agent import Agent, AgentRole
 from backend.app.models.customer import Customer
 from backend.app.models.message import (
     Message,
@@ -16,6 +17,11 @@ from backend.app.models.message import (
     MessageVisibility,
 )
 from backend.app.models.ticket import Ticket, TicketPriority, TicketStatus
+from backend.app.models.ticket_event import (
+    TicketEvent,
+    TicketEventActorType,
+    TicketEventType,
+)
 
 
 @pytest.fixture
@@ -65,11 +71,23 @@ def client(db_session):
 def agent_client(db_session):
     previous_overrides = app.dependency_overrides.copy()
 
+    agent = Agent(
+        full_name="Test Agent",
+        email="test-agent@example.com",
+        password_hash="test-password-hash",
+        is_active=True,
+        role=AgentRole.AGENT,
+    )
+
+    db_session.add(agent)
+    db_session.commit()
+    db_session.refresh(agent)
+
     def override_get_db():
         yield db_session
 
     def override_get_current_agent():
-        return {"id": 1}
+        return agent
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_current_agent] = (
@@ -82,7 +100,6 @@ def agent_client(db_session):
     finally:
         app.dependency_overrides.clear()
         app.dependency_overrides.update(previous_overrides)
-
 
 @pytest.fixture
 def sample_tickets(db_session):
@@ -487,3 +504,97 @@ def test_get_ticket_requires_agent_authentication(client):
     assert response.json() == {
         "detail": "Invalid or missing authentication credentials.",
     }
+
+def test_update_ticket_status_changes_status_and_records_event(
+    agent_client,
+    db_session,
+    sample_tickets,
+):
+    agent = db_session.query(Agent).filter_by(
+        email="test-agent@example.com"
+    ).one()
+
+    response = agent_client.patch(
+        "/api/v1/tickets/1/status",
+        json={"status": "in_progress"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "in_progress"
+
+    db_session.expire_all()
+
+    ticket = db_session.get(Ticket, 1)
+
+    assert ticket.status == TicketStatus.IN_PROGRESS
+
+    event = db_session.scalar(
+        select(TicketEvent).where(
+            TicketEvent.ticket_id == 1,
+            TicketEvent.event_type == TicketEventType.STATUS_CHANGED,
+        )
+    )
+
+    assert event is not None
+    assert event.old_value == "open"
+    assert event.new_value == "in_progress"
+    assert event.actor_type == TicketEventActorType.AGENT
+    assert event.actor_id == agent.id
+
+
+def test_update_ticket_status_does_not_record_event_when_unchanged(
+    agent_client,
+    db_session,
+    sample_tickets,
+):
+    response = agent_client.patch(
+        "/api/v1/tickets/1/status",
+        json={"status": "open"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "open"
+
+    event_count = db_session.scalar(
+        select(func.count()).select_from(TicketEvent)
+    )
+
+    assert event_count == 0
+
+
+def test_update_ticket_status_returns_404_for_missing_ticket(
+    agent_client,
+):
+    response = agent_client.patch(
+        "/api/v1/tickets/999/status",
+        json={"status": "resolved"},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Ticket not found",
+    }
+
+
+def test_update_ticket_status_rejects_invalid_status(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.patch(
+        "/api/v1/tickets/1/status",
+        json={"status": "invalid_status"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_update_ticket_status_requires_agent_authentication(
+    client,
+    sample_tickets,
+):
+    response = client.patch(
+        "/api/v1/tickets/1/status",
+        json={"status": "resolved"},
+    )
+
+    assert response.status_code == 401

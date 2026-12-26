@@ -6,13 +6,20 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from backend.app.dependencies import get_current_agent, get_db
+from backend.app.models.agent import Agent
 from backend.app.models.message import (
     Message,
     MessageAuthorType,
 )
 from backend.app.models.ticket import Ticket
+from backend.app.models.ticket_event import (
+    TicketEvent,
+    TicketEventActorType,
+    TicketEventType,
+)
 from backend.app.schemas.message import MessageCreate, MessageResponse
 from backend.app.schemas.ticket import TicketListResponse, TicketResponse
+from backend.app.schemas.ticket_status import TicketStatusUpdate
 
 router = APIRouter(
     prefix="/api/v1/tickets",
@@ -23,7 +30,7 @@ router = APIRouter(
 @router.get("", response_model=TicketListResponse)
 def list_tickets(
     db: Annotated[Session, Depends(get_db)],
-    current_agent: Annotated[object, Depends(get_current_agent)],
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> TicketListResponse:
@@ -53,7 +60,7 @@ def list_tickets(
 def get_ticket(
     ticket_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_agent: Annotated[object, Depends(get_current_agent)],
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
 ) -> TicketResponse:
     statement = (
         select(Ticket)
@@ -72,6 +79,51 @@ def get_ticket(
     return TicketResponse.model_validate(ticket)
 
 
+@router.patch(
+    "/{ticket_id}/status",
+    response_model=TicketResponse,
+)
+def update_ticket_status(
+    ticket_id: int,
+    status_data: TicketStatusUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
+) -> TicketResponse:
+    statement = (
+        select(Ticket)
+        .options(joinedload(Ticket.customer))
+        .where(Ticket.id == ticket_id)
+    )
+
+    ticket = db.scalar(statement)
+
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ticket not found",
+        )
+
+    old_status = ticket.status
+    new_status = status_data.status
+
+    if old_status != new_status:
+        event = TicketEvent(
+            ticket_id=ticket.id,
+            actor_id=current_agent.id,
+            event_type=TicketEventType.STATUS_CHANGED,
+            old_value=old_status.value,
+            new_value=new_status.value,
+            actor_type=TicketEventActorType.AGENT,
+        )
+
+        ticket.status = new_status
+        db.add(event)
+        db.commit()
+        db.refresh(ticket)
+
+    return TicketResponse.model_validate(ticket)
+
+
 @router.get(
     "/{ticket_id}/messages",
     response_model=list[MessageResponse],
@@ -79,7 +131,7 @@ def get_ticket(
 def get_ticket_messages(
     ticket_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_agent: Annotated[object, Depends(get_current_agent)],
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
 ) -> list[MessageResponse]:
     ticket = db.get(Ticket, ticket_id)
 
@@ -112,7 +164,7 @@ def create_ticket_message(
     ticket_id: int,
     message_data: MessageCreate,
     db: Annotated[Session, Depends(get_db)],
-    current_agent: Annotated[object, Depends(get_current_agent)],
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
 ) -> MessageResponse:
     ticket = db.get(Ticket, ticket_id)
 
