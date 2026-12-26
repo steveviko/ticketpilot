@@ -19,6 +19,7 @@ from backend.app.models.ticket_event import (
 )
 from backend.app.schemas.message import MessageCreate, MessageResponse
 from backend.app.schemas.ticket import TicketListResponse, TicketResponse
+from backend.app.schemas.ticket_assignment import TicketAssignmentUpdate
 from backend.app.schemas.ticket_priority import TicketPriorityUpdate
 from backend.app.schemas.ticket_status import TicketStatusUpdate
 
@@ -225,6 +226,58 @@ def update_ticket_priority(
         )
 
         ticket.priority = new_priority
+        db.add(event)
+        db.commit()
+        db.refresh(ticket)
+
+    return TicketResponse.model_validate(ticket)
+
+@router.patch(
+    "/{ticket_id}/assignment",
+    response_model=TicketResponse,
+)
+def update_ticket_assignment(
+    ticket_id: int,
+    assignment_data: TicketAssignmentUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
+) -> TicketResponse:
+    statement = (
+        select(Ticket)
+        .options(joinedload(Ticket.customer))
+        .where(Ticket.id == ticket_id)
+    )
+    ticket = db.scalar(statement)
+
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ticket not found",
+        )
+
+    new_agent_id = assignment_data.assigned_agent_id
+    old_agent_id = ticket.assigned_agent_id
+
+    if new_agent_id is not None:
+        assigned_agent = db.get(Agent, new_agent_id)
+
+        if assigned_agent is None or not assigned_agent.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Agent not found",
+            )
+
+    if old_agent_id != new_agent_id:
+        event = TicketEvent(
+            ticket_id=ticket.id,
+            actor_id=current_agent.id,
+            event_type=TicketEventType.ASSIGNED,
+            old_value=str(old_agent_id) if old_agent_id is not None else None,
+            new_value=str(new_agent_id) if new_agent_id is not None else None,
+            actor_type=TicketEventActorType.AGENT,
+        )
+
+        ticket.assigned_agent_id = new_agent_id
         db.add(event)
         db.commit()
         db.refresh(ticket)

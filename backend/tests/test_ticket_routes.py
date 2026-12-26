@@ -679,3 +679,136 @@ def test_update_ticket_priority_requires_authentication(client):
     assert response.json() == {
         "detail": "Invalid or missing authentication credentials."
     }
+
+def test_assign_ticket_to_agent_records_event(
+    agent_client,
+    db_session,
+    sample_tickets,
+):
+    assigned_agent = Agent(
+        full_name="Second Agent",
+        email="second-agent@example.com",
+        password_hash="test-password-hash",
+        is_active=True,
+        role=AgentRole.AGENT,
+    )
+    db_session.add(assigned_agent)
+    db_session.commit()
+    db_session.refresh(assigned_agent)
+
+    response = agent_client.patch(
+        "/api/v1/tickets/1/assignment",
+        json={"assigned_agent_id": assigned_agent.id},
+    )
+
+    assert response.status_code == 200
+
+    ticket = db_session.get(Ticket, 1)
+    assert ticket.assigned_agent_id == assigned_agent.id
+
+    event = db_session.scalar(
+        select(TicketEvent).where(
+            TicketEvent.ticket_id == 1,
+            TicketEvent.event_type == TicketEventType.ASSIGNED,
+        )
+    )
+
+    assert event is not None
+    assert event.old_value is None
+    assert event.new_value == str(assigned_agent.id)
+    assert event.actor_type == TicketEventActorType.AGENT
+
+
+def test_unassign_ticket_records_event(
+    agent_client,
+    db_session,
+    sample_tickets,
+):
+    assigned_agent = Agent(
+        full_name="Second Agent",
+        email="second-agent@example.com",
+        password_hash="test-password-hash",
+        is_active=True,
+        role=AgentRole.AGENT,
+    )
+    db_session.add(assigned_agent)
+    db_session.commit()
+
+    ticket = db_session.get(Ticket, 1)
+    ticket.assigned_agent_id = assigned_agent.id
+    db_session.commit()
+
+    response = agent_client.patch(
+        "/api/v1/tickets/1/assignment",
+        json={"assigned_agent_id": None},
+    )
+
+    assert response.status_code == 200
+    assert db_session.get(Ticket, 1).assigned_agent_id is None
+
+    event = db_session.scalar(
+        select(TicketEvent).where(
+            TicketEvent.ticket_id == 1,
+            TicketEvent.event_type == TicketEventType.ASSIGNED,
+        )
+    )
+
+    assert event is not None
+    assert event.old_value == str(assigned_agent.id)
+    assert event.new_value is None
+
+
+def test_assignment_does_not_record_event_when_unchanged(
+    agent_client,
+    db_session,
+    sample_tickets,
+):
+    response = agent_client.patch(
+        "/api/v1/tickets/1/assignment",
+        json={"assigned_agent_id": None},
+    )
+
+    assert response.status_code == 200
+
+    event_count = db_session.scalar(
+        select(func.count())
+        .select_from(TicketEvent)
+        .where(
+            TicketEvent.ticket_id == 1,
+            TicketEvent.event_type == TicketEventType.ASSIGNED,
+        )
+    )
+
+    assert event_count == 0
+
+
+def test_assignment_returns_404_for_missing_ticket(agent_client):
+    response = agent_client.patch(
+        "/api/v1/tickets/999/assignment",
+        json={"assigned_agent_id": 1},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Ticket not found"}
+
+
+def test_assignment_rejects_nonexistent_agent(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.patch(
+        "/api/v1/tickets/1/assignment",
+        json={"assigned_agent_id": 999},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Agent not found"}
+
+
+def test_assignment_requires_authentication(client):
+    response = client.patch(
+        "/api/v1/tickets/1/assignment",
+        json={"assigned_agent_id": 1},
+    )
+
+    assert response.status_code == 401
