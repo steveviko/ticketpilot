@@ -1,0 +1,489 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from backend.app.database import Base
+from backend.app.dependencies import get_current_agent, get_db
+from backend.app.main import app
+from backend.app.models.customer import Customer
+from backend.app.models.message import (
+    Message,
+    MessageAuthorType,
+    MessageVisibility,
+)
+from backend.app.models.ticket import Ticket, TicketPriority, TicketStatus
+
+
+@pytest.fixture
+def db_session():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+    TestingSessionLocal = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        autocommit=False,
+    )
+
+    Base.metadata.create_all(bind=engine)
+
+    db = TestingSessionLocal()
+
+    try:
+        yield db
+    finally:
+        db.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+@pytest.fixture
+def client(db_session):
+    previous_overrides = app.dependency_overrides.copy()
+
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+
+@pytest.fixture
+def agent_client(db_session):
+    previous_overrides = app.dependency_overrides.copy()
+
+    def override_get_db():
+        yield db_session
+
+    def override_get_current_agent():
+        return {"id": 1}
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_agent] = (
+        override_get_current_agent
+    )
+
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+
+@pytest.fixture
+def sample_tickets(db_session):
+    db = db_session
+
+    customer = Customer(
+        full_name="Jane Doe",
+        email="jane@example.com",
+        phone="+256700000000",
+    )
+    db.add(customer)
+    db.flush()
+
+    now = datetime.now(UTC)
+
+    tickets = [
+        Ticket(
+            customer_id=customer.id,
+            subject="First ticket",
+            description="First issue",
+            status=TicketStatus.OPEN,
+            priority=TicketPriority.NORMAL,
+            created_at=now - timedelta(days=2),
+            updated_at=now - timedelta(days=2),
+        ),
+        Ticket(
+            customer_id=customer.id,
+            subject="Second ticket",
+            description="Second issue",
+            status=TicketStatus.IN_PROGRESS,
+            priority=TicketPriority.HIGH,
+            created_at=now - timedelta(days=1),
+            updated_at=now - timedelta(days=1),
+        ),
+        Ticket(
+            customer_id=customer.id,
+            subject="Third ticket",
+            description="Third issue",
+            status=TicketStatus.OPEN,
+            priority=TicketPriority.URGENT,
+            created_at=now,
+            updated_at=now,
+        ),
+    ]
+
+    db.add_all(tickets)
+    db.commit()
+
+
+@pytest.fixture
+def sample_messages(db_session, sample_tickets):
+    db = db_session
+
+    messages = [
+        Message(
+            ticket_id=3,
+            author_type=MessageAuthorType.CUSTOMER,
+            visibility=MessageVisibility.PUBLIC,
+            body="My order has not arrived.",
+            created_at=datetime(2026, 12, 25, 8, 0, tzinfo=UTC),
+        ),
+        Message(
+            ticket_id=3,
+            author_type=MessageAuthorType.AGENT,
+            visibility=MessageVisibility.PUBLIC,
+            body="We are investigating your order.",
+            created_at=datetime(2026, 12, 25, 8, 10, tzinfo=UTC),
+        ),
+        Message(
+            ticket_id=3,
+            author_type=MessageAuthorType.AGENT,
+            visibility=MessageVisibility.INTERNAL,
+            body="Check the delivery provider's tracking records.",
+            created_at=datetime(2026, 12, 25, 8, 15, tzinfo=UTC),
+        ),
+    ]
+
+    db.add_all(messages)
+    db.commit()
+
+
+def test_list_tickets_returns_ticket_details_and_customer(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.get("/api/v1/tickets")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 3
+    assert data["limit"] == 20
+    assert data["offset"] == 0
+
+    assert data["items"][0]["subject"] == "Third ticket"
+    assert data["items"][0]["status"] == "open"
+    assert data["items"][0]["priority"] == "urgent"
+
+    assert data["items"][0]["customer"] == {
+        "id": 1,
+        "full_name": "Jane Doe",
+        "email": "jane@example.com",
+    }
+
+
+def test_list_tickets_returns_empty_list_when_no_tickets_exist(agent_client):
+    response = agent_client.get("/api/v1/tickets")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [],
+        "total": 0,
+        "limit": 20,
+        "offset": 0,
+    }
+
+
+def test_list_tickets_supports_pagination(agent_client, sample_tickets):
+    response = agent_client.get("/api/v1/tickets?limit=1&offset=1")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 3
+    assert data["limit"] == 1
+    assert data["offset"] == 1
+    assert len(data["items"]) == 1
+    assert data["items"][0]["subject"] == "Second ticket"
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+    ],
+)
+def test_list_tickets_rejects_invalid_pagination_parameters(
+    agent_client,
+    params,
+):
+    response = agent_client.get("/api/v1/tickets", params=params)
+
+    assert response.status_code == 422
+
+
+def test_get_ticket_returns_ticket_details_and_customer(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.get("/api/v1/tickets/3")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["id"] == 3
+    assert data["customer_id"] == 1
+    assert data["subject"] == "Third ticket"
+    assert data["description"] == "Third issue"
+    assert data["status"] == "open"
+    assert data["priority"] == "urgent"
+
+    assert data["customer"] == {
+        "id": 1,
+        "full_name": "Jane Doe",
+        "email": "jane@example.com",
+    }
+
+
+def test_get_ticket_returns_404_when_ticket_does_not_exist(agent_client):
+    response = agent_client.get("/api/v1/tickets/999")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Ticket not found",
+    }
+
+
+def test_get_ticket_rejects_invalid_ticket_id(agent_client):
+    response = agent_client.get("/api/v1/tickets/invalid")
+
+    assert response.status_code == 422
+
+
+def test_get_ticket_messages_returns_all_messages(
+    agent_client,
+    sample_messages,
+):
+    response = agent_client.get("/api/v1/tickets/3/messages")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert len(data) == 3
+
+    assert data[0]["body"] == "My order has not arrived."
+    assert data[1]["body"] == "We are investigating your order."
+    assert data[2]["body"] == (
+        "Check the delivery provider's tracking records."
+    )
+
+
+def test_get_ticket_messages_includes_visibility_and_author(
+    agent_client,
+    sample_messages,
+):
+    response = agent_client.get("/api/v1/tickets/3/messages")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data[0]["author_type"] == "customer"
+    assert data[0]["visibility"] == "public"
+
+    assert data[1]["author_type"] == "agent"
+    assert data[1]["visibility"] == "public"
+
+    assert data[2]["author_type"] == "agent"
+    assert data[2]["visibility"] == "internal"
+
+
+def test_get_ticket_messages_returns_empty_list_when_no_messages_exist(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.get("/api/v1/tickets/1/messages")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_get_ticket_messages_returns_404_for_missing_ticket(agent_client):
+    response = agent_client.get("/api/v1/tickets/999/messages")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Ticket not found",
+    }
+
+
+def test_get_ticket_messages_requires_agent_authentication(client):
+    response = client.get("/api/v1/tickets/3/messages")
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid or missing authentication credentials.",
+    }
+
+
+def test_create_public_reply_returns_created_message(
+    agent_client,
+    db_session,
+    sample_tickets,
+):
+    response = agent_client.post(
+        "/api/v1/tickets/3/messages",
+        json={
+            "body": "Your order is being investigated.",
+            "visibility": "public",
+        },
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["ticket_id"] == 3
+    assert data["author_type"] == "agent"
+    assert data["visibility"] == "public"
+    assert data["body"] == "Your order is being investigated."
+    assert "id" in data
+    assert "created_at" in data
+
+    saved_message = db_session.get(Message, data["id"])
+
+    assert saved_message is not None
+    assert saved_message.body == "Your order is being investigated."
+
+
+def test_create_internal_note_returns_created_message(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.post(
+        "/api/v1/tickets/3/messages",
+        json={
+            "body": "Check the delivery provider's tracking records.",
+            "visibility": "internal",
+        },
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["author_type"] == "agent"
+    assert data["visibility"] == "internal"
+    assert data["body"] == (
+        "Check the delivery provider's tracking records."
+    )
+
+
+def test_create_message_rejects_empty_body(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.post(
+        "/api/v1/tickets/3/messages",
+        json={
+            "body": "",
+            "visibility": "public",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_message_rejects_whitespace_only_body(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.post(
+        "/api/v1/tickets/3/messages",
+        json={
+            "body": "   ",
+            "visibility": "public",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_message_rejects_invalid_visibility(
+    agent_client,
+    sample_tickets,
+):
+    response = agent_client.post(
+        "/api/v1/tickets/3/messages",
+        json={
+            "body": "This message has an invalid visibility.",
+            "visibility": "private",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_message_returns_404_for_missing_ticket(
+    agent_client,
+):
+    response = agent_client.post(
+        "/api/v1/tickets/999/messages",
+        json={
+            "body": "This ticket does not exist.",
+            "visibility": "public",
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Ticket not found",
+    }
+
+
+def test_create_message_requires_agent_authentication(
+    client,
+    sample_tickets,
+):
+    response = client.post(
+        "/api/v1/tickets/3/messages",
+        json={
+            "body": "This request should not be authorized.",
+            "visibility": "public",
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid or missing authentication credentials.",
+    }
+
+
+def test_list_tickets_requires_agent_authentication(client):
+    response = client.get("/api/v1/tickets")
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid or missing authentication credentials.",
+    }
+
+
+def test_get_ticket_requires_agent_authentication(client):
+    response = client.get("/api/v1/tickets/1")
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid or missing authentication credentials.",
+    }
