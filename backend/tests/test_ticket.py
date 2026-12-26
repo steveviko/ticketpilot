@@ -11,6 +11,7 @@ def test_ticket_has_expected_columns():
     assert set(columns.keys()) == {
         "id",
         "customer_id",
+        "assigned_agent_id",
         "subject",
         "description",
         "status",

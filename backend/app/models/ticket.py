@@ -11,6 +11,7 @@ from backend.app.database import Base
 from backend.app.models.customer import Customer
 
 if TYPE_CHECKING:
+    from backend.app.models.agent import Agent
     from backend.app.models.message import Message
     from backend.app.models.ticket_event import TicketEvent
 
@@ -48,6 +49,12 @@ class Ticket(Base):
     customer_id: Mapped[int] = mapped_column(
         ForeignKey("customers.id"),
         nullable=False,
+    )
+
+    assigned_agent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
 
     subject: Mapped[str] = mapped_column(
@@ -107,6 +114,11 @@ class Ticket(Base):
 
     customer: Mapped[Customer] = relationship(
         back_populates="tickets",
+    )
+
+    assigned_agent: Mapped["Agent | None"] = relationship(
+        back_populates="assigned_tickets",
+        foreign_keys=[assigned_agent_id],
     )
 
     messages: Mapped[list["Message"]] = relationship(

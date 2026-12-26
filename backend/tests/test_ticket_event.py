@@ -15,6 +15,7 @@ def test_ticket_event_has_expected_columns():
     assert set(columns.keys()) == {
         "id",
         "ticket_id",
+        "actor_id",
         "event_type",
         "old_value",
         "new_value",
@@ -43,8 +44,8 @@ def test_ticket_event_required_fields_cannot_be_null():
     columns = inspect(TicketEvent).columns
 
     assert columns["event_type"].nullable is False
-    assert columns["old_value"].nullable is False
-    assert columns["new_value"].nullable is False
+    assert columns["old_value"].nullable is True
+    assert columns["new_value"].nullable is True
     assert columns["actor_type"].nullable is False
     assert columns["created_at"].nullable is False
 
@@ -54,8 +55,10 @@ def test_ticket_event_type_uses_enum():
 
     assert isinstance(column_type, SQLEnum)
     assert column_type.enums == [
+        "created",
         "status_changed",
         "priority_changed",
+        "assigned",
     ]
 
 
@@ -88,8 +91,10 @@ def test_ticket_has_events_relationship():
 
 def test_ticket_event_enum_values():
     assert [event.value for event in TicketEventType] == [
+        "created",
         "status_changed",
         "priority_changed",
+        "assigned",
     ]
 
     assert [actor.value for actor in TicketEventActorType] == [
