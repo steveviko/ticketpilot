@@ -1,12 +1,15 @@
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, String
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.database import Base
 
+if TYPE_CHECKING:
+    from backend.app.models.ticket import Ticket
 
 class AgentRole(StrEnum):
     AGENT = "agent"
@@ -67,4 +70,9 @@ class Agent(Base):
         DateTime(timezone=True),
         nullable=False,
         default=lambda: datetime.now(UTC),
+    )
+
+    assigned_tickets: Mapped[list["Ticket"]] = relationship(
+        back_populates="assigned_agent",
+        foreign_keys="Ticket.assigned_agent_id",
     )

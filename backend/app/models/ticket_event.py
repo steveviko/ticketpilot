@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String
 from sqlalchemy import Enum as SQLEnum
@@ -8,10 +9,14 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.database import Base
 from backend.app.models.ticket import Ticket
 
+if TYPE_CHECKING:
+    from backend.app.models.agent import Agent
 
 class TicketEventType(StrEnum):
+    CREATED = "created"
     STATUS_CHANGED = "status_changed"
     PRIORITY_CHANGED = "priority_changed"
+    ASSIGNED = "assigned"
 
 
 class TicketEventActorType(StrEnum):
@@ -40,6 +45,12 @@ class TicketEvent(Base):
         nullable=False,
     )
 
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     event_type: Mapped[TicketEventType] = mapped_column(
         SQLEnum(
             TicketEventType,
@@ -57,12 +68,12 @@ class TicketEvent(Base):
 
     old_value: Mapped[str] = mapped_column(
         String(30),
-        nullable=False,
+        nullable=True,
     )
 
-    new_value: Mapped[str] = mapped_column(
+    new_value: Mapped[str | None] = mapped_column(
         String(30),
-        nullable=False,
+        nullable=True,
     )
 
     actor_type: Mapped[TicketEventActorType] = mapped_column(
@@ -88,4 +99,8 @@ class TicketEvent(Base):
 
     ticket: Mapped[Ticket] = relationship(
         back_populates="events",
+    )
+
+    actor: Mapped["Agent | None"] = relationship(
+        foreign_keys=[actor_id],
     )
