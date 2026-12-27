@@ -218,6 +218,130 @@ def test_list_tickets_returns_empty_list_when_no_tickets_exist(agent_client):
     }
 
 
+def test_create_ticket_creates_customer_and_ticket(
+    agent_client,
+    db_session,
+):
+    response = agent_client.post(
+        "/api/v1/tickets",
+        json={
+            "customer": {
+                "full_name": "John Doe",
+                "email": "john@example.com",
+                "phone": "+256700000001",
+            },
+            "subject": "Unable to access my account",
+            "description": "I cannot log into my account.",
+            "priority": "high",
+        },
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["subject"] == "Unable to access my account"
+    assert data["description"] == "I cannot log into my account."
+    assert data["status"] == "open"
+    assert data["priority"] == "high"
+    assert data["customer"]["full_name"] == "John Doe"
+    assert data["customer"]["email"] == "john@example.com"
+
+    customer_count = db_session.scalar(
+        select(func.count()).select_from(Customer)
+    )
+    ticket_count = db_session.scalar(
+        select(func.count()).select_from(Ticket)
+    )
+
+    assert customer_count == 1
+    assert ticket_count == 1
+
+
+def test_create_ticket_reuses_existing_customer(
+    agent_client,
+    db_session,
+):
+    customer = Customer(
+        full_name="Jane Doe",
+        email="jane@example.com",
+        phone="+256700000000",
+    )
+    db_session.add(customer)
+    db_session.commit()
+    db_session.refresh(customer)
+
+    response = agent_client.post(
+        "/api/v1/tickets",
+        json={
+            "customer": {
+                "full_name": "Jane Doe",
+                "email": "jane@example.com",
+            },
+            "subject": "Payment issue",
+            "description": "My payment is not reflecting.",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["customer_id"] == customer.id
+    assert response.json()["priority"] == "normal"
+
+    customer_count = db_session.scalar(
+        select(func.count()).select_from(Customer)
+    )
+
+    assert customer_count == 1
+
+
+def test_create_ticket_rejects_invalid_customer_email(agent_client):
+    response = agent_client.post(
+        "/api/v1/tickets",
+        json={
+            "customer": {
+                "full_name": "John Doe",
+                "email": "invalid-email",
+            },
+            "subject": "Account issue",
+            "description": "I need help.",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_ticket_rejects_empty_subject(agent_client):
+    response = agent_client.post(
+        "/api/v1/tickets",
+        json={
+            "customer": {
+                "full_name": "John Doe",
+                "email": "john@example.com",
+            },
+            "subject": "",
+            "description": "I need help.",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_ticket_requires_authentication(client):
+    response = client.post(
+        "/api/v1/tickets",
+        json={
+            "customer": {
+                "full_name": "John Doe",
+                "email": "john@example.com",
+            },
+            "subject": "Account issue",
+            "description": "I need help.",
+        },
+    )
+
+    assert response.status_code == 401
+
+
 def test_list_tickets_supports_pagination(agent_client, sample_tickets):
     response = agent_client.get("/api/v1/tickets?limit=1&offset=1")
 

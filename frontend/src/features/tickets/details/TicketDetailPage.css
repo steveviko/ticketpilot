@@ -1,0 +1,255 @@
+.ticket-detail-page {
+  width: 100%;
+}
+
+.ticket-detail-heading {
+  margin-bottom: 24px;
+}
+
+.back-to-tickets {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: #2563eb;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.ticket-detail-heading h2 {
+  margin: 0;
+}
+
+.ticket-detail-heading p {
+  margin: 6px 0 0;
+  color: #64748b;
+}
+
+.ticket-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: start;
+  gap: 22px;
+}
+
+.ticket-detail-main,
+.ticket-detail-sidebar {
+  display: grid;
+  gap: 20px;
+}
+
+.detail-card {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: white;
+}
+
+.detail-card h3 {
+  margin: 0 0 18px;
+  font-size: 16px;
+}
+
+.ticket-description {
+  margin: 0;
+  color: #334155;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.conversation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.conversation-heading span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.conversation-empty {
+  padding: 20px 0;
+  color: #64748b;
+  text-align: center;
+}
+
+.conversation-messages {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.conversation-message {
+  padding: 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.conversation-message.internal-message {
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.message-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.message-heading strong {
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.message-heading time {
+  margin-left: auto;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.message-visibility {
+  padding: 4px 7px;
+  border-radius: 20px;
+  font-size: 11px;
+}
+
+.message-visibility.public {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.message-visibility.internal {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.conversation-message p {
+  margin: 0;
+  color: #334155;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.message-composer {
+  display: grid;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.message-composer label,
+.ticket-detail-sidebar label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.message-composer select,
+.message-composer textarea,
+.ticket-detail-sidebar select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: white;
+  color: #0f172a;
+  font: inherit;
+}
+
+.message-composer textarea {
+  resize: vertical;
+}
+
+.internal-warning {
+  margin: 0;
+  color: #92400e;
+  font-size: 12px;
+}
+
+.detail-primary-button,
+.detail-secondary-button {
+  width: fit-content;
+  border: 0;
+  border-radius: 7px;
+  padding: 10px 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detail-primary-button {
+  background: #2563eb;
+  color: white;
+}
+
+.detail-primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.detail-secondary-button {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.ticket-detail-sidebar .detail-card {
+  display: grid;
+  gap: 12px;
+}
+
+.ticket-detail-sidebar h3 {
+  margin-bottom: 5px;
+}
+
+.customer-detail-card strong,
+.customer-detail-card a,
+.ticket-dates-card strong {
+  overflow-wrap: anywhere;
+}
+
+.customer-detail-card a {
+  color: #2563eb;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.ticket-dates-card span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.ticket-dates-card strong {
+  margin-bottom: 8px;
+  color: #334155;
+  font-size: 13px;
+}
+
+.ticket-detail-alert {
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  border-radius: 8px;
+}
+
+.ticket-detail-alert.error {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.ticket-detail-alert.success {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.ticket-detail-loading {
+  color: #64748b;
+}
+
+@media (max-width: 850px) {
+  .ticket-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}

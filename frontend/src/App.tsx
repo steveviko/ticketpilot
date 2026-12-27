@@ -1,3 +1,5 @@
+
+import { useState } from 'react'
 import {
   BrowserRouter,
   Navigate,
@@ -5,7 +7,16 @@ import {
   Route,
   Routes,
 } from 'react-router-dom'
+import DashboardPage from './features/dashboard/DashboardPage'
+import LoginPage from './features/auth/LoginPage'
+import TicketsPage from './features/tickets/TicketsPage'
+import TicketDetailPage from './features/tickets/details/TicketDetailPage'
 import './App.css'
+
+interface DashboardLayoutProps {
+  accessToken: string
+  onLogout: () => void
+}
 
 const navigationItems = [
   { label: 'Dashboard', path: '/dashboard' },
@@ -14,7 +25,10 @@ const navigationItems = [
   { label: 'Settings', path: '/settings' },
 ]
 
-function DashboardLayout() {
+function DashboardLayout({
+  accessToken,
+  onLogout,
+}: DashboardLayoutProps) {
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -51,10 +65,16 @@ function DashboardLayout() {
       <div className="main-area">
         <header className="topbar">
           <div className="breadcrumb">Workspace / Support</div>
+
           <div className="topbar-actions">
             <span className="status-indicator">Online</span>
-            <button className="profile-button" type="button">
-              SA
+
+            <button
+              className="logout-button"
+              type="button"
+              onClick={onLogout}
+            >
+              Sign out
             </button>
           </div>
         </header>
@@ -63,28 +83,33 @@ function DashboardLayout() {
           <Routes>
             <Route
               path="/dashboard"
-              element={
-                <>
-                  <h2>Dashboard</h2>
-                  <p className="page-description">
-                    Welcome to your support workspace.
-                  </p>
-                </>
-              }
+              element={<DashboardPage accessToken={accessToken} />}
             />
+
             <Route
               path="/tickets"
-              element={<h2>Tickets</h2>}
+              element={<TicketsPage accessToken={accessToken} />}
             />
+
+            <Route
+              path="/tickets/:ticketId"
+              element={<TicketDetailPage accessToken={accessToken} />}
+            />
+
             <Route
               path="/customers"
               element={<h2>Customers</h2>}
             />
+
             <Route
               path="/settings"
               element={<h2>Settings</h2>}
             />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+
+            <Route
+              path="*"
+              element={<Navigate to="/dashboard" replace />}
+            />
           </Routes>
         </main>
       </div>
@@ -93,9 +118,18 @@ function DashboardLayout() {
 }
 
 function App() {
+  const [accessToken, setAccessToken] = useState<string | null>(null)
+
   return (
     <BrowserRouter>
-      <DashboardLayout />
+      {accessToken ? (
+        <DashboardLayout
+          accessToken={accessToken}
+          onLogout={() => setAccessToken(null)}
+        />
+      ) : (
+        <LoginPage onLoginSuccess={setAccessToken} />
+      )}
     </BrowserRouter>
   )
 }

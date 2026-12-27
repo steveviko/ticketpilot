@@ -7,18 +7,19 @@ from sqlalchemy.orm import Session, joinedload
 
 from backend.app.dependencies import get_current_agent, get_db
 from backend.app.models.agent import Agent
+from backend.app.models.customer import Customer
 from backend.app.models.message import (
     Message,
     MessageAuthorType,
 )
-from backend.app.models.ticket import Ticket
+from backend.app.models.ticket import Ticket, TicketPriority 
 from backend.app.models.ticket_event import (
     TicketEvent,
     TicketEventActorType,
     TicketEventType,
 )
 from backend.app.schemas.message import MessageCreate, MessageResponse
-from backend.app.schemas.ticket import TicketListResponse, TicketResponse
+from backend.app.schemas.ticket import TicketCreate, TicketListResponse, TicketResponse
 from backend.app.schemas.ticket_assignment import TicketAssignmentUpdate
 from backend.app.schemas.ticket_priority import TicketPriorityUpdate
 from backend.app.schemas.ticket_status import TicketStatusUpdate
@@ -56,6 +57,49 @@ def list_tickets(
         limit=limit,
         offset=offset,
     )
+
+@router.post(
+    "",
+    response_model=TicketResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_ticket(
+    ticket_data: TicketCreate,
+    db: Annotated[Session, Depends(get_db)],
+    current_agent: Annotated[Agent, Depends(get_current_agent)],
+) -> TicketResponse:
+    customer_statement = select(Customer).where(
+        Customer.email == ticket_data.customer.email
+    )
+    customer = db.scalar(customer_statement)
+
+    if customer is None:
+        customer = Customer(
+            full_name=ticket_data.customer.full_name,
+            email=ticket_data.customer.email,
+            phone=ticket_data.customer.phone,
+        )
+        db.add(customer)
+        db.flush()
+
+    ticket = Ticket(
+        customer=customer,
+        subject=ticket_data.subject,
+        description=ticket_data.description,
+        priority=ticket_data.priority or TicketPriority.NORMAL,
+    )
+
+    db.add(ticket)
+    db.commit()
+
+    statement = (
+        select(Ticket)
+        .options(joinedload(Ticket.customer))
+        .where(Ticket.id == ticket.id)
+    )
+    created_ticket = db.scalar(statement)
+
+    return TicketResponse.model_validate(created_ticket)
 
 
 @router.get("/{ticket_id}", response_model=TicketResponse)
