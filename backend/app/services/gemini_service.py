@@ -1,9 +1,11 @@
+import logging
 from google import genai
 from google.genai import types
 
 from backend.app.tools.function_handler import execute_function_call
 from backend.app.tools.gemini_tools import build_order_status_tool
 
+logger = logging.getLogger(__name__)
 
 class GeminiService:
     def __init__(
@@ -23,6 +25,11 @@ class GeminiService:
             config=types.GenerateContentConfig(
                 tools=[tool],
             ),
+        )
+
+        logger.info(
+            "Raw Gemini response: %s",
+            response,
         )
         if not response.candidates:
             raise ValueError(
@@ -61,8 +68,18 @@ class GeminiService:
 
             return response_text
 
+        logger.info(
+            "Gemini requested function call: %s with arguments: %s",
+            function_call.name,
+            function_call.args,
+        )
+
         function_response = execute_function_call(function_call)
 
+        logger.info(
+            "Function execution result: %s",
+            function_response.response,
+        )
         follow_up_content = types.Content(
             role="user",
             parts=[
@@ -113,5 +130,7 @@ class GeminiService:
             raise ValueError(
                 "Gemini returned no response text."
             )
+
+        logger.info("Gemini final response: %s", final_text)
 
         return final_text
