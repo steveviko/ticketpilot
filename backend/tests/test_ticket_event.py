@@ -1,5 +1,6 @@
+
+from sqlalchemy import CheckConstraint, inspect
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy import inspect
 
 from backend.app.models.ticket import Ticket
 from backend.app.models.ticket_event import (
@@ -68,6 +69,23 @@ def test_ticket_event_actor_type_uses_enum():
     assert isinstance(column_type, SQLEnum)
     assert column_type.enums == ["agent", "system"]
 
+
+def test_ticket_event_constraint_allows_all_event_types():
+    constraints = TicketEvent.__table__.constraints
+
+    event_type_constraint = next(
+        constraint
+        for constraint in constraints
+        if isinstance(constraint, CheckConstraint)
+        and constraint.name == "ck_ticket_events_event_type_valid"
+    )
+
+    constraint_sql = str(event_type_constraint.sqltext)
+
+    assert "'created'" in constraint_sql
+    assert "'status_changed'" in constraint_sql
+    assert "'priority_changed'" in constraint_sql
+    assert "'assigned'" in constraint_sql
 
 def test_ticket_event_created_at_has_default():
     columns = inspect(TicketEvent).columns

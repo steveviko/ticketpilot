@@ -29,7 +29,8 @@ class TicketEvent(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "event_type IN ('status_changed', 'priority_changed')",
+            "event_type IN "
+            "('created', 'status_changed', 'priority_changed', 'assigned')",
             name="ck_ticket_events_event_type_valid",
         ),
         CheckConstraint(
