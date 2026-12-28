@@ -13,6 +13,11 @@ def test_load_api_key_from_environment(monkeypatch):
 
 
 def test_load_default_model_name(monkeypatch):
+    monkeypatch.setattr(
+            "backend.app.config.load_dotenv",
+            lambda *args, **kwargs: None,
+    )
+    
     monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
 
@@ -31,6 +36,11 @@ def test_load_custom_model_name(monkeypatch):
 
 
 def test_reject_missing_api_key(monkeypatch):
+    monkeypatch.setattr(
+            "backend.app.config.load_dotenv",
+            lambda *args, **kwargs: None,
+    )
+    
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
     with pytest.raises(ValueError, match="GEMINI_API_KEY"):
