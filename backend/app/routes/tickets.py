@@ -12,7 +12,7 @@ from backend.app.models.message import (
     Message,
     MessageAuthorType,
 )
-from backend.app.models.ticket import Ticket, TicketPriority 
+from backend.app.models.ticket import Ticket, TicketPriority
 from backend.app.models.ticket_event import (
     TicketEvent,
     TicketEventActorType,
