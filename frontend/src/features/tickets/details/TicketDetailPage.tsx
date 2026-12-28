@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   createTicketMessage,
@@ -34,36 +34,44 @@ function TicketDetailPage({ accessToken }: TicketDetailPageProps) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  const loadTicket = useCallback(async () => {
+  useEffect(() => {
     if (!Number.isInteger(id) || id < 1) {
-      setError('Invalid ticket ID.')
-      setIsLoading(false)
       return
     }
 
-    setIsLoading(true)
-    setError('')
+    let cancelled = false
 
-    try {
-      const [ticketData, messageData] = await Promise.all([
-        getTicket(accessToken, id),
-        getTicketMessages(accessToken, id),
-      ])
+    async function fetchTicket() {
+      try {
+        const [ticketData, messageData] = await Promise.all([
+          getTicket(accessToken, id),
+          getTicketMessages(accessToken, id),
+        ])
 
-      setTicket(ticketData)
-      setMessages(messageData)
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to load this ticket.',
-      )
-    } finally {
-      setIsLoading(false)
+        if (cancelled) return
+
+        setTicket(ticketData)
+        setMessages(messageData)
+        setError('')
+      } catch (err) {
+        if (cancelled) return
+
+        setError(
+          err instanceof Error ? err.message : 'Unable to load this ticket.',
+        )
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    void fetchTicket()
+
+    return () => {
+      cancelled = true
     }
   }, [accessToken, id])
-
-  useEffect(() => {
-    void loadTicket()
-  }, [loadTicket])
 
   async function handleStatusChange(value: string) {
     if (!ticket) return
@@ -142,6 +150,23 @@ function TicketDetailPage({ accessToken }: TicketDetailPageProps) {
     } finally {
       setIsSending(false)
     }
+  }
+
+  if (!Number.isInteger(id) || id < 1) {
+    return (
+      <section className="ticket-detail-page">
+        <p className="ticket-detail-alert error">
+          Invalid ticket ID.
+        </p>
+        <button
+          className="detail-secondary-button"
+          type="button"
+          onClick={() => navigate('/tickets')}
+        >
+          Back to tickets
+        </button>
+      </section>
+    )
   }
 
   if (isLoading) {

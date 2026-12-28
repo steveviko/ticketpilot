@@ -11,6 +11,9 @@ import DashboardPage from './features/dashboard/DashboardPage'
 import LoginPage from './features/auth/LoginPage'
 import TicketsPage from './features/tickets/TicketsPage'
 import TicketDetailPage from './features/tickets/details/TicketDetailPage'
+import CustomersPage from './features/customers/CustomersPage'
+import CustomerDetailPage from './features/customers/CustomerDetailPage'
+
 import './App.css'
 
 interface DashboardLayoutProps {
@@ -97,8 +100,18 @@ function DashboardLayout({
             />
 
             <Route
+              path="/customers/:customerId"
+              element={<CustomerDetailPage accessToken={accessToken} />}
+            />
+
+            <Route
               path="/customers"
-              element={<h2>Customers</h2>}
+              element={<CustomersPage accessToken={accessToken} />}
+            />
+
+            <Route
+              path="/customers/:customerId"
+              element={<CustomerDetailPage accessToken={accessToken} />}
             />
 
             <Route

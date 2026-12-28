@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { createTicket, getTickets } from '../../api/tickets'
 import type {
   CreateTicketRequest,
@@ -6,7 +7,7 @@ import type {
   TicketPriority,
 } from '../../types/ticket'
 import './TicketsPage.css'
-import { Link } from 'react-router-dom'
+
 interface TicketsPageProps {
   accessToken: string
 }
@@ -29,27 +30,39 @@ function TicketsPage({ accessToken }: TicketsPageProps) {
   const [form, setForm] = useState(initialForm)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-
-  const loadTickets = useCallback(async () => {
-    setIsLoading(true)
-    setError('')
-
-    try {
-      const response = await getTickets(accessToken, 100)
-      setTickets(response.items)
-      setTotal(response.total)
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to load tickets.',
-      )
-    } finally {
-      setIsLoading(false)
-    }
-  }, [accessToken])
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    void loadTickets()
-  }, [loadTickets])
+    let cancelled = false
+
+    async function fetchTickets() {
+      try {
+        const response = await getTickets(accessToken, 100)
+
+        if (cancelled) return
+
+        setTickets(response.items)
+        setTotal(response.total)
+        setError('')
+      } catch (err) {
+        if (cancelled) return
+
+        setError(
+          err instanceof Error ? err.message : 'Unable to load tickets.',
+        )
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    void fetchTickets()
+
+    return () => {
+      cancelled = true
+    }
+  }, [accessToken, reloadKey])
 
   function handleInputChange(
     event: React.ChangeEvent<
@@ -88,7 +101,8 @@ function TicketsPage({ accessToken }: TicketsPageProps) {
       setShowForm(false)
       setSuccess(`Ticket #${createdTicket.id} was created successfully.`)
 
-      await loadTickets()
+      setIsLoading(true)
+      setReloadKey((current) => current + 1)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to create ticket.',
