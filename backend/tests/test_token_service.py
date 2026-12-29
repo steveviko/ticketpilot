@@ -53,7 +53,7 @@ def test_decode_access_token_returns_agent_id(auth_settings):
 def test_decode_access_token_rejects_invalid_signature(auth_settings):
     invalid_token = jwt.encode(
         {"sub": "1"},
-        "a-different-secret",
+        "different-test-signing-key-for-tests",
         algorithm="HS256",
     )
 
