@@ -39,21 +39,43 @@ const mockTicketsResponse = {
 describe('TicketPilot application shell', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    window.history.pushState({}, '', '/dashboard')
+    window.history.pushState({}, '', '/')
 
     vi.mocked(getTickets).mockResolvedValue(mockTicketsResponse)
   })
 
-  it('displays the login page when the user is not authenticated', () => {
+  it('displays the public homepage at the root route', () => {
+    render(<App />)
+
+    expect(
+      screen.getByRole('heading', {
+        name: /support that keeps things moving/i,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('link', { name: /ticketpilot home/i }),
+    ).toHaveAttribute('href', '/')
+  })
+
+  it('displays the login page at the login route', () => {
+    window.history.pushState({}, '', '/login')
+
     render(<App />)
 
     expect(
       screen.getByRole('heading', { name: /welcome back/i }),
     ).toBeInTheDocument()
+  })
+
+  it('redirects unauthenticated users from protected routes to login', () => {
+    window.history.pushState({}, '', '/dashboard')
+
+    render(<App />)
 
     expect(
-      screen.queryByRole('navigation', { name: /main navigation/i }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('heading', { name: /welcome back/i }),
+    ).toBeInTheDocument()
   })
 
   it('displays the dashboard after successful login', async () => {
@@ -61,6 +83,8 @@ describe('TicketPilot application shell', () => {
       access_token: 'test-access-token',
       token_type: 'bearer',
     })
+
+    window.history.pushState({}, '', '/login')
 
     render(<App />)
 
@@ -80,8 +104,13 @@ describe('TicketPilot application shell', () => {
       ).toBeInTheDocument()
     })
 
-    expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /tickets/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /dashboard/i }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('link', { name: /tickets/i }),
+    ).toBeInTheDocument()
 
     expect(
       await screen.findByText('Where is my order?'),
@@ -95,6 +124,8 @@ describe('TicketPilot application shell', () => {
       access_token: 'test-access-token',
       token_type: 'bearer',
     })
+
+    window.history.pushState({}, '', '/login')
 
     render(<App />)
 

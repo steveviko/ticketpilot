@@ -13,7 +13,7 @@ import TicketsPage from './features/tickets/TicketsPage'
 import TicketDetailPage from './features/tickets/details/TicketDetailPage'
 import CustomersPage from './features/customers/CustomersPage'
 import CustomerDetailPage from './features/customers/CustomerDetailPage'
-
+import HomePage from './features/home/HomePage'
 import './App.css'
 
 interface DashboardLayoutProps {
@@ -110,11 +110,6 @@ function DashboardLayout({
             />
 
             <Route
-              path="/customers/:customerId"
-              element={<CustomerDetailPage accessToken={accessToken} />}
-            />
-
-            <Route
               path="/settings"
               element={<h2>Settings</h2>}
             />
@@ -141,7 +136,19 @@ function App() {
           onLogout={() => setAccessToken(null)}
         />
       ) : (
-        <LoginPage onLoginSuccess={setAccessToken} />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+
+          <Route
+            path="/login"
+            element={<LoginPage onLoginSuccess={setAccessToken} />}
+          />
+
+          <Route
+            path="*"
+            element={<Navigate to="/login" replace />}
+          />
+        </Routes>
       )}
     </BrowserRouter>
   )
