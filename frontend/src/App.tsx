@@ -6,9 +6,13 @@ import {
   NavLink,
   Route,
   Routes,
+  useNavigate,
 } from 'react-router-dom'
 import DashboardPage from './features/dashboard/DashboardPage'
 import LoginPage from './features/auth/LoginPage'
+import CustomerLoginPage from './features/auth/CustomerLoginPage'
+import CustomerRegistrationPage from './features/auth/CustomerRegistrationPage'
+import CustomerDashboardPage from './features/customerPortal/CustomerDashboardPage'
 import TicketsPage from './features/tickets/TicketsPage'
 import TicketDetailPage from './features/tickets/details/TicketDetailPage'
 import CustomersPage from './features/customers/CustomersPage'
@@ -125,31 +129,114 @@ function DashboardLayout({
   )
 }
 
-function App() {
-  const [accessToken, setAccessToken] = useState<string | null>(null)
+function AppRoutes() {
+  const [agentAccessToken, setAgentAccessToken] = useState<string | null>(
+    null,
+  )
+  const [customerAccessToken, setCustomerAccessToken] = useState<
+    string | null
+  >(null)
+
+  const navigate = useNavigate()
+
+  function handleAgentLogin(accessToken: string) {
+    setCustomerAccessToken(null)
+    setAgentAccessToken(accessToken)
+    navigate('/dashboard')
+  }
+
+  function handleCustomerLogin(accessToken: string) {
+    setAgentAccessToken(null)
+    setCustomerAccessToken(accessToken)
+    navigate('/customer/dashboard')
+  }
+
+  function handleCustomerRegistration() {
+    navigate('/customer/login')
+  }
+
+  function handleAgentLogout() {
+    setAgentAccessToken(null)
+    navigate('/login')
+  }
+
+  function handleCustomerLogout() {
+    setCustomerAccessToken(null)
+    navigate('/customer/login')
+  }
+
+  if (agentAccessToken) {
+    return (
+      <DashboardLayout
+        accessToken={agentAccessToken}
+        onLogout={handleAgentLogout}
+      />
+    )
+  }
+
+  if (customerAccessToken) {
+    return (
+      <Routes>
+        <Route
+          path="/customer/dashboard"
+          element={
+            <CustomerDashboardPage
+              accessToken={customerAccessToken}
+              onLogout={handleCustomerLogout}
+            />
+          }
+        />
+
+        <Route
+          path="*"
+          element={<Navigate to="/customer/dashboard" replace />}
+        />
+      </Routes>
+    )
+  }
 
   return (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+
+      <Route
+        path="/login"
+        element={<LoginPage onLoginSuccess={handleAgentLogin} />}
+      />
+
+      <Route
+        path="/customer/login"
+        element={
+          <CustomerLoginPage onLoginSuccess={handleCustomerLogin} />
+        }
+      />
+
+      <Route
+        path="/register"
+        element={
+          <CustomerRegistrationPage
+            onRegistrationSuccess={handleCustomerRegistration}
+          />
+        }
+      />
+
+      <Route
+        path="/customer/dashboard"
+        element={<Navigate to="/customer/login" replace />}
+      />
+
+      <Route
+        path="*"
+        element={<Navigate to="/login" replace />}
+      />
+    </Routes>
+  )
+}
+
+function App() {
+  return (
     <BrowserRouter>
-      {accessToken ? (
-        <DashboardLayout
-          accessToken={accessToken}
-          onLogout={() => setAccessToken(null)}
-        />
-      ) : (
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-
-          <Route
-            path="/login"
-            element={<LoginPage onLoginSuccess={setAccessToken} />}
-          />
-
-          <Route
-            path="*"
-            element={<Navigate to="/login" replace />}
-          />
-        </Routes>
-      )}
+      <AppRoutes />
     </BrowserRouter>
   )
 }
