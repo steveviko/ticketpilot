@@ -2,13 +2,23 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.config import AuthSettings
 from backend.app.dependencies import get_db
 from backend.app.models.agent import Agent
-from backend.app.schemas.auth import LoginRequest, TokenResponse
-from backend.app.services.password_service import verify_password
+from backend.app.models.customer import Customer
+from backend.app.schemas.auth import (
+    CustomerRegistrationRequest,
+    CustomerRegistrationResponse,
+    LoginRequest,
+    TokenResponse,
+)
+from backend.app.services.password_service import (
+    hash_password,
+    verify_password,
+)
 from backend.app.services.token_service import create_access_token
 
 router = APIRouter(
@@ -60,3 +70,49 @@ def login(
     return TokenResponse(
         access_token=access_token,
     )
+
+
+@router.post(
+    "/customer/register",
+    response_model=CustomerRegistrationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def register_customer(
+    registration_data: CustomerRegistrationRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> CustomerRegistrationResponse:
+    """Register a new customer account."""
+    existing_customer = db.scalar(
+        select(Customer).where(
+            func.lower(Customer.email) == registration_data.email,
+        ),
+    )
+
+    if existing_customer is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        )
+
+    customer = Customer(
+        full_name=registration_data.full_name,
+        email=registration_data.email,
+        password_hash=hash_password(registration_data.password),
+        phone=registration_data.phone,
+    )
+
+    db.add(customer)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        ) from None
+
+    db.refresh(customer)
+
+    return CustomerRegistrationResponse.model_validate(customer)

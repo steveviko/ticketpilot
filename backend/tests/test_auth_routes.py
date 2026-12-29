@@ -12,7 +12,11 @@ from backend.app.database import Base
 from backend.app.dependencies import get_db
 from backend.app.main import app
 from backend.app.models.agent import Agent, AgentRole
-from backend.app.services.password_service import hash_password
+from backend.app.models.customer import Customer
+from backend.app.services.password_service import (
+    hash_password,
+    verify_password,
+)
 from backend.app.services.token_service import create_access_token
 
 
@@ -287,3 +291,103 @@ def test_login_token_can_access_ticket_endpoint(
     )
 
     assert ticket_response.status_code == 200
+
+
+# -------------------------------------------------------------------
+# Customer registration
+# -------------------------------------------------------------------
+
+
+def test_customer_registration_creates_account(client, db_session):
+    response = client.post(
+        "/api/v1/auth/customer/register",
+        json={
+            "full_name": "Jane Doe",
+            "email": "JANE@EXAMPLE.COM",
+            "password": "SecurePassword123!",
+            "phone": "+256700000001",
+        },
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["full_name"] == "Jane Doe"
+    assert data["email"] == "jane@example.com"
+    assert data["phone"] == "+256700000001"
+    assert "password_hash" not in data
+
+    customer = db_session.query(Customer).filter_by(email="jane@example.com").one()
+
+    assert customer.password_hash is not None
+    assert verify_password(
+        "SecurePassword123!",
+        customer.password_hash,
+    )
+
+
+def test_customer_registration_rejects_existing_email(
+    client,
+    db_session,
+):
+    existing_customer = Customer(
+        full_name="Existing Customer",
+        email="existing@example.com",
+    )
+
+    db_session.add(existing_customer)
+    db_session.commit()
+
+    response = client.post(
+        "/api/v1/auth/customer/register",
+        json={
+            "full_name": "Another Customer",
+            "email": "existing@example.com",
+            "password": "SecurePassword123!",
+        },
+    )
+
+    assert response.status_code == 409
+
+    db_session.refresh(existing_customer)
+
+    assert existing_customer.password_hash is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {
+            "full_name": "",
+            "email": "jane@example.com",
+            "password": "SecurePassword123!",
+        },
+        {
+            "full_name": "Jane Doe",
+            "email": "invalid-email",
+            "password": "SecurePassword123!",
+        },
+        {
+            "full_name": "Jane Doe",
+            "email": "jane@example.com",
+            "password": "short",
+        },
+        {
+            "full_name": "Jane Doe",
+            "email": "jane@example.com",
+            "password": "",
+        },
+    ],
+)
+def test_customer_registration_rejects_invalid_data(
+    client,
+    payload,
+):
+    response = client.post(
+        "/api/v1/auth/customer/register",
+        json=payload,
+    )
+
+    assert response.status_code == 422
