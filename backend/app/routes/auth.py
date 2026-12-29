@@ -19,7 +19,10 @@ from backend.app.services.password_service import (
     hash_password,
     verify_password,
 )
-from backend.app.services.token_service import create_access_token
+from backend.app.services.token_service import (
+    create_access_token,
+    create_customer_access_token,
+)
 
 router = APIRouter(
     prefix="/api/v1/auth",
@@ -64,6 +67,51 @@ def login(
 
     access_token = create_access_token(
         agent_id=agent.id,
+        settings=settings,
+    )
+
+    return TokenResponse(
+        access_token=access_token,
+    )
+
+
+@router.post(
+    "/customer/login",
+    response_model=TokenResponse,
+)
+def login_customer(
+    login_data: LoginRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> TokenResponse:
+    """Authenticate a customer and return an access token."""
+    statement = select(Customer).where(
+        func.lower(Customer.email) == login_data.email.lower(),
+    )
+
+    customer = db.scalar(statement)
+
+    invalid_credentials = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid email or password.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if customer is None:
+        raise invalid_credentials
+
+    if customer.password_hash is None:
+        raise invalid_credentials
+
+    if not verify_password(
+        login_data.password,
+        customer.password_hash,
+    ):
+        raise invalid_credentials
+
+    settings = AuthSettings()
+
+    access_token = create_customer_access_token(
+        customer_id=customer.id,
         settings=settings,
     )
 

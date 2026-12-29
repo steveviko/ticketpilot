@@ -2,6 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
+from fastapi import HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -9,7 +11,10 @@ from sqlalchemy.pool import StaticPool
 
 from backend.app.config import AuthSettings
 from backend.app.database import Base
-from backend.app.dependencies import get_db
+from backend.app.dependencies import (
+    get_current_customer,
+    get_db,
+)
 from backend.app.main import app
 from backend.app.models.agent import Agent, AgentRole
 from backend.app.models.customer import Customer
@@ -17,7 +22,10 @@ from backend.app.services.password_service import (
     hash_password,
     verify_password,
 )
-from backend.app.services.token_service import create_access_token
+from backend.app.services.token_service import (
+    create_access_token,
+    create_customer_access_token,
+)
 
 
 @pytest.fixture
@@ -217,6 +225,33 @@ def test_ticket_endpoint_accepts_valid_agent_token(
     assert response.json()["items"] == []
 
 
+def test_ticket_endpoint_rejects_customer_token(
+    client,
+    db_session,
+):
+    customer = Customer(
+        full_name="Jane Customer",
+        email="jane@example.com",
+        password_hash=hash_password("SecurePassword123!"),
+    )
+
+    db_session.add(customer)
+    db_session.commit()
+    db_session.refresh(customer)
+
+    token = create_customer_access_token(
+        customer_id=customer.id,
+        settings=AuthSettings(),
+    )
+
+    response = client.get(
+        "/api/v1/tickets",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+
+
 def test_ticket_endpoint_rejects_invalid_token(client):
     response = client.get(
         "/api/v1/tickets",
@@ -235,6 +270,7 @@ def test_ticket_endpoint_rejects_expired_token(
     expired_token = jwt.encode(
         {
             "sub": str(sample_agent.id),
+            "type": "agent",
             "iat": datetime.now(UTC) - timedelta(minutes=10),
             "exp": datetime.now(UTC) - timedelta(minutes=5),
         },
@@ -291,6 +327,157 @@ def test_login_token_can_access_ticket_endpoint(
     )
 
     assert ticket_response.status_code == 200
+
+
+# -------------------------------------------------------------------
+# Customer login
+# -------------------------------------------------------------------
+
+
+def test_customer_login_returns_customer_access_token(
+    client,
+    db_session,
+):
+    customer = Customer(
+        full_name="Jane Customer",
+        email="jane@example.com",
+        password_hash=hash_password("SecurePassword123!"),
+    )
+
+    db_session.add(customer)
+    db_session.commit()
+    db_session.refresh(customer)
+
+    response = client.post(
+        "/api/v1/auth/customer/login",
+        json={
+            "email": "jane@example.com",
+            "password": "SecurePassword123!",
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["token_type"] == "bearer"
+
+    payload = jwt.decode(
+        data["access_token"],
+        AuthSettings().jwt_secret_key,
+        algorithms=["HS256"],
+    )
+
+    assert payload["sub"] == str(customer.id)
+    assert payload["type"] == "customer"
+
+
+def test_customer_login_accepts_email_with_different_case(
+    client,
+    db_session,
+):
+    customer = Customer(
+        full_name="Jane Customer",
+        email="jane@example.com",
+        password_hash=hash_password("SecurePassword123!"),
+    )
+
+    db_session.add(customer)
+    db_session.commit()
+
+    response = client.post(
+        "/api/v1/auth/customer/login",
+        json={
+            "email": "JANE@EXAMPLE.COM",
+            "password": "SecurePassword123!",
+        },
+    )
+
+    assert response.status_code == 200
+
+
+def test_customer_login_rejects_unknown_email(client):
+    response = client.post(
+        "/api/v1/auth/customer/login",
+        json={
+            "email": "unknown@example.com",
+            "password": "SecurePassword123!",
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid email or password."
+
+
+def test_customer_login_rejects_incorrect_password(
+    client,
+    db_session,
+):
+    customer = Customer(
+        full_name="Jane Customer",
+        email="jane@example.com",
+        password_hash=hash_password("SecurePassword123!"),
+    )
+
+    db_session.add(customer)
+    db_session.commit()
+
+    response = client.post(
+        "/api/v1/auth/customer/login",
+        json={
+            "email": "jane@example.com",
+            "password": "WrongPassword123!",
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid email or password."
+
+
+def test_customer_login_rejects_customer_without_password(
+    client,
+    db_session,
+):
+    customer = Customer(
+        full_name="Existing Customer",
+        email="existing@example.com",
+    )
+
+    db_session.add(customer)
+    db_session.commit()
+
+    response = client.post(
+        "/api/v1/auth/customer/login",
+        json={
+            "email": "existing@example.com",
+            "password": "SecurePassword123!",
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid email or password."
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"email": "jane@example.com"},
+        {"password": "SecurePassword123!"},
+        {"email": "invalid-email", "password": "password"},
+        {"email": "jane@example.com", "password": ""},
+    ],
+)
+def test_customer_login_rejects_invalid_request_data(
+    client,
+    payload,
+):
+    response = client.post(
+        "/api/v1/auth/customer/login",
+        json=payload,
+    )
+
+    assert response.status_code == 422
 
 
 # -------------------------------------------------------------------
@@ -391,3 +578,26 @@ def test_customer_registration_rejects_invalid_data(
     )
 
     assert response.status_code == 422
+
+
+def test_customer_authentication_rejects_agent_token(
+    db_session,
+    sample_agent,
+):
+    token = create_access_token(
+        agent_id=sample_agent.id,
+        settings=AuthSettings(),
+    )
+
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=token,
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        get_current_customer(
+            credentials=credentials,
+            db=db_session,
+        )
+
+    assert exc_info.value.status_code == 401
