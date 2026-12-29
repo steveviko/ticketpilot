@@ -1,5 +1,10 @@
 # TicketPilot — AI-Powered Customer Support Agent
 
+[![TicketPilot CI](https://github.com/steveviko/ticketpilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/steveviko/ticketpilot/actions/workflows/ci.yml)
+![Backend Tests](https://img.shields.io/badge/backend_tests-187_passed-brightgreen)
+![Frontend Tests](https://img.shields.io/badge/frontend_tests-24_passed-brightgreen)
+![Total Tests](https://img.shields.io/badge/automated_tests-211_passed-brightgreen)
+
 TicketPilot is an AI-powered customer support application built with Python, FastAPI, Google Gemini, and PostgreSQL.
 
 The project explores how Large Language Models (LLMs) can use function calling to interact with application logic, retrieve structured information, and generate responses grounded in application data.
@@ -203,3 +208,11 @@ TicketPilot is being developed incrementally, with automated tests used to valid
 ## License
 
 See [LICENSE](LICENSE).
+
+## Internship
+
+This project was built during the remote [AI engineer internship](https://www.skill-me-intern.in/internships/ai-engineer?utm_source=github&utm_medium=readme&utm_campaign=project_readme) at [SkillMe](https://www.skill-me-intern.in/?utm_source=github&utm_medium=readme). Each weekly milestone was reviewed and approved by the SkillMe team.
+
+[![SkillMe AI engineer internship](https://img.shields.io/static/v1?label=SkillMe&message=AI%20engineer%20internship&color=4f46e5)](https://www.skill-me-intern.in/portfolio.html?student_id=3781)
+
+Verified Proof of Work: https://www.skill-me-intern.in/portfolio.html?student_id=3781
