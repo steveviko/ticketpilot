@@ -9,7 +9,6 @@ from backend.app.dependencies import get_current_agent
 from backend.app.main import app
 from backend.app.services.gemini_service import TriageResult
 
-
 client = TestClient(app)
 
 

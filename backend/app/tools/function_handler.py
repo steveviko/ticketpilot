@@ -7,7 +7,6 @@ from backend.app.tools.orders import (
 )
 from backend.app.tools.triage import classify_ticket_category
 
-
 FUNCTION_REGISTRY = {
     "lookup_order_status": lookup_order_status,
     "classify_ticket_category": classify_ticket_category,

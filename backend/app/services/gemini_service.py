@@ -69,10 +69,7 @@ def _safe_tool_arguments(
             name == "category"
             and isinstance(value, str)
             and value in SAFE_CATEGORIES
-        ):
-            safe_arguments[name] = value
-
-        elif (
+        ) or (
             name == "limit"
             and isinstance(value, (int, float))
             and not isinstance(value, bool)
@@ -98,17 +95,11 @@ def _safe_tool_result(result: Any) -> dict[str, Any]:
             name in {"category", "output"}
             and isinstance(value, str)
             and value in SAFE_CATEGORIES
-        ):
-            safe_result[name] = value
-
-        elif (
+        ) or (
             name in {"status", "order_status"}
             and isinstance(value, str)
             and value in SAFE_ORDER_STATUSES
-        ):
-            safe_result[name] = value
-
-        elif name == "eligible" and isinstance(value, bool):
+        ) or name == "eligible" and isinstance(value, bool):
             safe_result[name] = value
 
         else:

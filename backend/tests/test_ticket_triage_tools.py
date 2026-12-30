@@ -1,7 +1,7 @@
 import pytest
 
-from backend.app.tools.triage import classify_ticket_category
 from backend.app.tools.orders import check_refund_eligibility
+from backend.app.tools.triage import classify_ticket_category
 
 
 @pytest.mark.parametrize(
@@ -18,8 +18,8 @@ from backend.app.tools.orders import check_refund_eligibility
         ("I need help with my account", "other"),
         # Software failures take priority over incidental references.
         (
-            "Checkout page is broken. I receive an error whenever "
-            "I click the payment button.",
+            ("Checkout page is broken. I receive an error whenever "
+            "I click the payment button."),
             "bug",
         ),
         (
@@ -27,21 +27,21 @@ from backend.app.tools.orders import check_refund_eligibility
             "bug",
         ),
         (
-            "The tracking page crashes when I check my parcel. "
+            ("The tracking page crashes when I check my parcel. "
             "My parcel is still in transit, but the tracking page "
             "crashes whenever I open it. Please investigate the "
-            "application error rather than the delivery status.",
+            "application error rather than the delivery status."),
             "bug",
         ),
         # Genuine billing and shipping requests must still work.
         (
-            "My delivery has not arrived. The tracking information "
-            "says my order is still being processed.",
+            ("My delivery has not arrived. The tracking information "
+            "says my order is still being processed."),
             "shipping",
         ),
         (
-            "I was charged twice for my purchase. Please investigate "
-            "the duplicate payment.",
+            ("I was charged twice for my purchase. Please investigate "
+            "the duplicate payment."),
             "billing",
         ),
         # Generic failure language must not incorrectly become a bug.
