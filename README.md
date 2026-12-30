@@ -1,83 +1,34 @@
 # TicketPilot — AI-Powered Customer Support Agent
 
 [![TicketPilot CI](https://github.com/steveviko/ticketpilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/steveviko/ticketpilot/actions/workflows/ci.yml)
-![Backend Tests](https://img.shields.io/badge/backend_tests-187_passed-brightgreen)
-![Frontend Tests](https://img.shields.io/badge/frontend_tests-24_passed-brightgreen)
-![Total Tests](https://img.shields.io/badge/automated_tests-211_passed-brightgreen)
+![Backend Tests](https://img.shields.io/badge/backend_tests-316_passed-brightgreen)
+![Frontend Tests](https://img.shields.io/badge/frontend_tests-78_passed-brightgreen)
+![Total Tests](https://img.shields.io/badge/automated_tests-394_passed-brightgreen)
 
-TicketPilot is an AI-powered customer support application built with Python, FastAPI, Google Gemini, and PostgreSQL.
+TicketPilot is an AI-powered customer support application built to explore how Large Language Models (LLMs) can interact with application logic through function calling, retrieve structured information, and assist support agents with ticket triage.
 
-The project explores how Large Language Models (LLMs) can use function calling to interact with application logic, retrieve structured information, and generate responses grounded in application data.
+The project combines a FastAPI backend, a React frontend, PostgreSQL persistence, JWT-based authentication, and Google Gemini function calling.
+
+## Project Features
+
+- Customer support ticket creation and management.
+- Agent authentication and protected support dashboard.
+- Customer registration, login, and customer portal.
+- Ticket statuses, priorities, assignment, and message handling.
+- Public customer messages and agent-only internal notes.
+- Order-status lookup through application tools.
+- AI-assisted ticket classification and response drafting.
+- Multi-tool ticket triage with a bounded function-calling loop.
 
 ## Week 1: LLM Function Calling
 
-The first development milestone implements an order status lookup tool using the Google Gemini API and the Google Gen AI Python SDK.
+The first milestone introduced Gemini function calling to connect a language model to application-side order information.
 
-### Learning Objectives
+### Order lookup tool
 
-- Connect a Python application to an LLM using an API.
-- Define Python functions as callable tools.
-- Describe tools using function declarations and JSON schemas.
-- Inspect model-generated function calls.
-- Execute requested functions using Python.
-- Return function results to the LLM.
-- Generate natural-language responses grounded in tool results.
-- Handle unknown orders and invalid function arguments.
+The `lookup_order_status` tool retrieves the status of a sample order from application data.
 
-## How Function Calling Works
-
-TicketPilot implements the following workflow:
-
-1. A customer asks about an order.
-2. The application sends the message and tool declaration to Gemini.
-3. Gemini requests the `lookup_order_status` function when appropriate.
-4. The application extracts the function name and arguments.
-5. Python executes the corresponding function.
-6. The application sends the function result back to Gemini.
-7. Gemini generates a natural-language response based on the returned data.
-
-### Function Calling Flow
-
-```text
-Customer Message
-       |
-       v
-Python Application
-       |
-       v
-Google Gemini API
-       |
-       v
-Function Call Request
-       |
-       v
-Function Handler
-       |
-       v
-lookup_order_status()
-       |
-       v
-Order Data
-       |
-       v
-Function Response
-       |
-       v
-Google Gemini API
-       |
-       v
-Final Natural-Language Response
-```
-
-## Available Tool
-
-### `lookup_order_status(order_id: str) -> dict`
-
-Retrieves an order's current status using its unique order ID.
-
-The function uses a local Python dictionary containing five sample orders:
-
-| Order ID | Status |
+| Order ID | Sample status |
 |---|---|
 | ORD-1001 | Shipped |
 | ORD-1002 | Processing |
@@ -85,134 +36,314 @@ The function uses a local Python dictionary containing five sample orders:
 | ORD-1004 | Pending |
 | ORD-1005 | Cancelled |
 
-For an unknown order ID, the function returns `found: false` and a `null` status rather than inventing order information.
+The model can request the tool when a customer asks about an order. The backend executes the function and returns its result to the model so it can draft a grounded response.
+
+The tool retrieves order information; it does not modify orders or initiate transactions.
+
+## Week 2: Multi-Tool AI Ticket Triage
+
+The second milestone extends the original function-calling workflow into a multi-tool ticket triage agent.
+
+### Sample ticket dataset
+
+The batch demonstration uses `data/tickets.json`, which contains 12 fictional support tickets. Each ticket includes:
+
+- Ticket ID
+- Subject
+- Message body
+- Customer email
+- Order ID, where relevant
+- Expected category for evaluation
+
+The tickets cover billing, shipping, software defects, and general enquiries.
+
+### Available triage tools
+
+| Tool | Purpose |
+|---|---|
+| `classify_ticket_category` | Classifies the primary issue as `billing`, `shipping`, `bug`, or `other`. |
+| `lookup_order_status` | Retrieves the current sample status of an order. |
+| `check_refund_eligibility` | Checks whether a sample order meets the demonstration refund policy. |
+
+The refund tool only checks eligibility. It does not issue refunds or change order records.
+
+The classifier uses application-side keyword rules. Its precedence rules and tool descriptions help distinguish the customer's primary issue from secondary details. For example, a broken tracking page should be treated as a software defect when the customer is reporting a page failure, rather than automatically being treated as a shipping-status request.
+
+### Multi-round tool-calling workflow
+
+The triage service:
+
+1. Receives the ticket content.
+2. Sends the ticket and tool declarations to Gemini.
+3. Executes requested functions in the backend.
+4. Sends function results back to Gemini.
+5. Continues the conversation when the model requests additional tools.
+6. Stops when the model returns a final response or the safety limit is reached.
+7. Returns the category, tools executed, and drafted reply.
+
+```text
+Ticket
+  |
+  v
+Gemini triage request
+  |
+  v
+Model requests tool(s)
+  |
+  v
+Backend executes tool(s)
+  |
+  v
+Tool results returned to Gemini
+  |
+  +------> More tool calls? ------> Execute next round
+  |
+  v
+Final response
+  |
+  v
+Category + tools called + drafted reply
+```
+
+### Safety limit
+
+The multi-round loop has a configurable maximum number of tool-call rounds. The default limit is five.
+
+If the model continues requesting tools after the limit is reached, the service stops the loop, logs a warning, and returns a manual-review response. This prevents an uncontrolled function-calling cycle.
+
+### Batch demonstration
+
+Run the offline batch demonstration from the repository root:
+
+```cmd
+python -m scripts.run_ticket_triage --mode mock
+```
+
+The mock mode runs all 12 sample tickets without making Gemini API requests. It demonstrates the dataset loader, deterministic classification and tool-selection rules, result formatting, and batch reporting.
+
+The mock demonstration reported:
+
+- 12 tickets processed.
+- 12 categories produced.
+- 12 draft replies produced.
+- 12 out of 12 expected categories matched.
+- No tickets left for manual review in that mock run.
+
+Examples of multi-tool selection in the mock demonstration include:
+
+- `TKT-002` and `TKT-003`: category classification followed by refund-eligibility checking.
+- `TKT-005`: category classification followed by order-status lookup.
+- `TKT-012`: classified as a software defect without performing an unnecessary order-status lookup.
+
+**Important:** These are offline mock-mode results. They demonstrate the local batch runner and deterministic tool-selection logic; they are not evidence of live Gemini reasoning over all 12 tickets.
+
+### Optional live Gemini mode
+
+The batch runner also provides a live mode:
+
+```cmd
+python -m scripts.run_ticket_triage --mode live
+```
+
+Live mode requires valid Gemini API configuration in the local environment and makes real API requests. It may incur API usage or charges depending on the configured account.
+
+Live batch execution has not yet been verified as part of the reported results. Do not interpret the mock-mode output as a live Gemini run.
 
 ## Technology Stack
 
-- **Python 3.13** — Application logic.
-- **FastAPI** — Backend API framework.
-- **Google Gemini API** — Language model and function calling.
-- **Google Gen AI SDK** — Python integration with Gemini.
-- **Pydantic** — Data validation and schemas.
-- **SQLAlchemy** — Database interaction.
-- **PostgreSQL** — Relational database.
-- **pytest** — Automated testing.
+### Backend
+
+- Python
+- FastAPI
+- SQLAlchemy
+- PostgreSQL
+- Alembic
+- Pydantic
+- Google Gen AI SDK
+- JWT authentication
+
+### Frontend
+
+- React
+- TypeScript
+- Vite
+- React Router
+- CSS
+
+### Testing and quality
+
+- pytest
+- Vitest
+- Ruff
+- Bandit
+- GitHub Actions
+
+## Repository Structure
+
+```text
+ticketpilot/
+├── backend/
+│   ├── app/
+│   │   ├── routes/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   └── tools/
+│   └── tests/
+├── data/
+│   └── tickets.json
+├── frontend/
+│   └── src/
+├── scripts/
+│   └── run_ticket_triage.py
+├── README.md
+└── requirements.txt
+```
 
 ## Getting Started
 
+### Requirements
+
+- Python 3.13 or a compatible supported Python version.
+- Node.js and npm.
+- PostgreSQL for database-backed application features.
+- Gemini API configuration for live AI requests.
+
 ### 1. Clone the repository
 
-```bash
+```cmd
 git clone https://github.com/steveviko/ticketpilot.git
 cd ticketpilot
 ```
 
-### 2. Create and activate a virtual environment
-
-```bash
-python -m venv .venv
-```
-
-Windows Command Prompt:
+### 2. Create and activate a Python virtual environment
 
 ```cmd
+python -m venv .venv
 .venv\Scripts\activate
 ```
 
-### 3. Install dependencies
+Install backend dependencies:
 
-```bash
-pip install -r requirements.txt
+```cmd
+python -m pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+If you use the separate development requirements file:
 
-Create a `.env` file in the project root using `.env.example` as a reference.
+```cmd
+python -m pip install -r requirements-dev.txt
+```
 
-Configure the required values:
+### 3. Configure environment variables
 
-- `GEMINI_API_KEY`
-- `DB_USER`
-- `DB_PASSWORD`
-- `DB_HOST`
-- `DB_PORT`
-- `DB_NAME`
-- `JWT_SECRET_KEY`
+Create a local `.env` file using the variable names expected by the backend settings. Configure the database connection and authentication settings for local development.
 
-Obtain a Gemini API key through [Google AI Studio](https://aistudio.google.com/).
+For live Gemini requests, provide the Gemini API key using the environment variable expected by the Gemini service configuration.
 
-Never commit your `.env` file or expose API credentials publicly.
+Do not commit `.env` files, API keys, database passwords, JWT secrets, or other credentials.
 
-### 5. Run database migrations
+### 4. Run database migrations
 
-```bash
+After configuring the local database:
+
+```cmd
 alembic upgrade head
 ```
 
-This prepares the database schema.
+### 5. Start the backend
 
-### 6. Start the backend
+From the repository root:
 
-```bash
-uvicorn backend.app.main:app --reload
+```cmd
+python -m uvicorn backend.app.main:app --reload
 ```
 
 The API documentation is available at:
 
+```text
 http://127.0.0.1:8000/docs
+```
 
-The chat endpoint is:
+### 6. Start the frontend
 
-`POST /api/v1/chat`
+Open a second CMD window:
 
-It requires an authenticated agent.
+```cmd
+cd frontend
+npm install
+npm run dev
+```
+
+Use the local URL printed by Vite.
 
 ## Running Tests
 
-Run the complete backend test suite:
+Run the backend test suite from the repository root:
 
-```bash
-python -m pytest backend/tests -q
+```cmd
+python -m pytest backend\tests -v
 ```
 
-Run the Week 1 function-calling tests specifically:
+Run the frontend test suite:
 
-```bash
-python -m pytest backend/tests/test_gemini_service.py backend/tests/test_function_handler.py backend/tests/test_orders.py -q
+```cmd
+cd frontend
+npm test -- --run
 ```
 
-The Gemini service tests use mocked responses to verify function calling and response handling without requiring live Gemini API requests.
+Build the frontend:
 
-## Security
+```cmd
+npm run build
+```
 
-- Store API keys and credentials in environment variables.
-- Keep `.env` excluded from version control.
-- Never hardcode API keys in application code.
-- Do not commit database credentials or JWT secrets.
-- Use environment-specific configuration for development and production.
+### Latest reported test results
 
-See [SECURITY.md](SECURITY.md) for security reporting and handling information.
+| Test suite | Result |
+|---|---:|
+| Backend | 316 passed |
+| Frontend | 78 passed |
+| **Total** | **394 passed** |
+
+These are the latest local test results reported for this project. The GitHub Actions badge reflects the workflow status on the `main` branch; the numeric badges are manually maintained test-count labels.
+
+The Gemini service tests use mocked model responses to test function-calling behaviour without requiring live Gemini API requests.
+
+## Security Notes
+
+- Agent and customer authentication use separate authorization flows.
+- Protected endpoints require valid authentication.
+- Customer data must remain scoped to the authenticated customer.
+- Internal ticket notes are intended for agents, not customer-facing responses.
+- The refund eligibility tool is read-only and does not process refunds.
+- Never commit API keys, database credentials, JWT secrets, or local environment files.
+- Production logging should avoid exposing customer message contents, email addresses, credentials, or other sensitive data.
+
+## Deployment
+
+- Frontend: https://ticketpilot.pages.dev/
+- Backend: https://ticketpilot-dauj.onrender.com/
+
+Deployment configuration and environment variables must be maintained separately from local development settings.
 
 ## Project Status
 
-**Week 1 — LLM Function Calling:** Implemented.
-
-The initial milestone establishes the function-calling workflow, including tool declaration, function execution, tool-response handling, and final natural-language response generation.
-
-TicketPilot is being developed incrementally, with automated tests used to validate application behaviour.
+- **Week 1 — LLM Function Calling:** Implemented.
+- **Week 2 — Multi-Tool AI Ticket Triage:** Implementation and automated tests completed; offline mock batch demonstration passed.
+- **Live Gemini batch execution across all sample tickets:** Not yet verified.
 
 ## Repository
 
-[GitHub — TicketPilot](https://github.com/steveviko/ticketpilot)
+GitHub: https://github.com/steveviko/ticketpilot
 
-## License
+## SkillMe AI Engineer Internship
 
-See [LICENSE](LICENSE).
+This project was built during the remote [AI Engineer Internship](https://www.skill-me-intern.in/internships/ai-engineer?utm_source=github&utm_medium=readme&utm_campaign=project_readme) at [SkillMe](https://www.skill-me-intern.in/?utm_source=github&utm_medium=readme).
 
-## Internship
+Each weekly milestone was developed and tested as part of the internship.
 
-This project was built during the remote [AI engineer internship](https://www.skill-me-intern.in/internships/ai-engineer?utm_source=github&utm_medium=readme&utm_campaign=project_readme) at [SkillMe](https://www.skill-me-intern.in/?utm_source=github&utm_medium=readme). Each weekly milestone was reviewed and approved by the SkillMe team.
+[![SkillMe AI Engineer Internship](https://img.shields.io/static/v1?label=SkillMe&message=AI%20engineer%20internship&color=4f46e5)](https://www.skill-me-intern.in/portfolio.html?student_id=3781)
 
-[![SkillMe AI engineer internship](https://img.shields.io/static/v1?label=SkillMe&message=AI%20engineer%20internship&color=4f46e5)](https://www.skill-me-intern.in/portfolio.html?student_id=3781)
+### Verified Proof of Work
 
-Verified Proof of Work: https://www.skill-me-intern.in/portfolio.html?student_id=3781
+[View SkillMe internship portfolio](https://www.skill-me-intern.in/portfolio.html?student_id=3781)

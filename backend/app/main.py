@@ -1,4 +1,3 @@
-
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -19,6 +18,7 @@ from backend.app.models.agent import Agent
 from backend.app.routes.auth import router as auth_router
 from backend.app.routes.customers import router as customers_router
 from backend.app.routes.tickets import router as tickets_router
+from backend.app.routes.triage import router as triage_router
 from backend.app.services.gemini_client import create_gemini_client
 from backend.app.services.gemini_service import GeminiService
 
@@ -61,9 +61,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# Register application routers
 app.include_router(auth_router)
 app.include_router(tickets_router)
 app.include_router(customers_router)
+app.include_router(triage_router)
 
 
 class ChatRequest(BaseModel):

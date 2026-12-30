@@ -1,3 +1,4 @@
+
 import pytest
 from google.genai import types
 
@@ -90,3 +91,78 @@ def test_preserve_function_call_id():
     response = execute_function_call(function_call)
 
     assert response.id == "call-002"
+
+
+def test_execute_ticket_category_function():
+    function_call = types.FunctionCall(
+        name="classify_ticket_category",
+        args={"text": "I was charged twice for my order"},
+        id="call-003",
+    )
+
+    response = execute_function_call(function_call)
+
+    assert isinstance(response, types.FunctionResponse)
+    assert response.name == "classify_ticket_category"
+    assert response.id == "call-003"
+    assert response.response["output"] == "billing"
+
+
+def test_execute_refund_eligibility_function():
+    function_call = types.FunctionCall(
+        name="check_refund_eligibility",
+        args={"order_id": "ORD-1002"},
+        id="call-004",
+    )
+
+    response = execute_function_call(function_call)
+
+    assert isinstance(response, types.FunctionResponse)
+    assert response.name == "check_refund_eligibility"
+    assert response.id == "call-004"
+    assert response.response["output"]["eligible"] is True
+    assert response.response["output"]["status"] == "processing"
+
+
+def test_reject_missing_classifier_text():
+    function_call = types.FunctionCall(
+        name="classify_ticket_category",
+        args={},
+    )
+
+    response = execute_function_call(function_call)
+
+    assert "error" in response.response
+
+
+def test_reject_classifier_text_with_invalid_type():
+    function_call = types.FunctionCall(
+        name="classify_ticket_category",
+        args={"text": 123},
+    )
+
+    response = execute_function_call(function_call)
+
+    assert "error" in response.response
+
+
+def test_reject_missing_refund_order_id():
+    function_call = types.FunctionCall(
+        name="check_refund_eligibility",
+        args={},
+    )
+
+    response = execute_function_call(function_call)
+
+    assert "error" in response.response
+
+
+def test_reject_refund_order_id_with_invalid_type():
+    function_call = types.FunctionCall(
+        name="check_refund_eligibility",
+        args={"order_id": 1002},
+    )
+
+    response = execute_function_call(function_call)
+
+    assert "error" in response.response

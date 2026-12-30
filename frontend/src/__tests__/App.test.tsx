@@ -7,6 +7,7 @@ import {
   loginCustomer,
 } from '../api/auth'
 import { getTickets } from '../api/tickets'
+import { triageTicket } from '../api/triage'
 
 vi.mock('../api/auth', () => ({
   login: vi.fn(),
@@ -16,6 +17,10 @@ vi.mock('../api/auth', () => ({
 
 vi.mock('../api/tickets', () => ({
   getTickets: vi.fn(),
+}))
+
+vi.mock('../api/triage', () => ({
+  triageTicket: vi.fn(),
 }))
 
 const mockTicketsResponse = {
@@ -201,5 +206,107 @@ describe('TicketPilot application shell', () => {
     })
 
     expect(login).not.toHaveBeenCalled()
+  })
+
+  it('displays AI Triage in the authenticated agent navigation', async () => {
+    vi.mocked(login).mockResolvedValue({
+      access_token: 'test-access-token',
+      token_type: 'bearer',
+    })
+
+    window.history.pushState({}, '', '/login')
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'agent@example.com' },
+    })
+
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secure-password' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    const triageLink = await screen.findByRole('link', {
+      name: /ai triage/i,
+    })
+
+    expect(triageLink).toHaveAttribute('href', '/ai-triage')
+  })
+
+  it('allows an authenticated agent to open and submit AI Triage', async () => {
+    vi.mocked(login).mockResolvedValue({
+      access_token: 'test-access-token',
+      token_type: 'bearer',
+    })
+
+    vi.mocked(triageTicket).mockResolvedValue({
+      category: 'shipping',
+      tools_called: [
+        'classify_ticket_category',
+        'lookup_order_status',
+      ],
+      drafted_reply: 'Your order has been shipped.',
+      safety_limit_reached: false,
+    })
+
+    window.history.pushState({}, '', '/login')
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'agent@example.com' },
+    })
+
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secure-password' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    fireEvent.click(
+      await screen.findByRole('link', { name: /ai triage/i }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: /ai triage/i }),
+    ).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/ticket subject/i), {
+      target: { value: 'Where is my order?' },
+    })
+
+    fireEvent.change(screen.getByLabelText(/ticket details/i), {
+      target: { value: 'My package has not arrived.' },
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /run ai triage/i }),
+    )
+
+    await waitFor(() => {
+      expect(triageTicket).toHaveBeenCalledWith(
+        'test-access-token',
+        {
+          subject: 'Where is my order?',
+          body: 'My package has not arrived.',
+        },
+      )
+    })
+
+    expect(
+      await screen.findByText('Your order has been shipped.'),
+    ).toBeInTheDocument()
+  })
+
+  it('redirects unauthenticated users from AI Triage to agent login', () => {
+    window.history.pushState({}, '', '/ai-triage')
+
+    render(<App />)
+
+    expect(
+      screen.getByRole('heading', { name: /welcome back/i }),
+    ).toBeInTheDocument()
   })
 })
