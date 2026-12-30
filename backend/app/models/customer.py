@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -27,6 +26,11 @@ class Customer(Base):
         unique=True,
     )
 
+    password_hash: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+
     phone: Mapped[str | None] = mapped_column(
         String(30),
         nullable=True,
@@ -39,5 +43,5 @@ class Customer(Base):
     )
 
     tickets: Mapped[list["Ticket"]] = relationship(
-    back_populates="customer",
+        back_populates="customer",
     )

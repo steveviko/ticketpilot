@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -8,7 +7,11 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.app.database import Base
-from backend.app.dependencies import get_current_agent, get_db
+from backend.app.dependencies import (
+    get_current_agent,
+    get_current_customer,
+    get_db,
+)
 from backend.app.main import app
 from backend.app.models.agent import Agent, AgentRole
 from backend.app.models.customer import Customer
@@ -80,13 +83,89 @@ def agent_client(db_session):
         return agent
 
     app.dependency_overrides[get_db] = override_get_db
-    app.dependency_overrides[get_current_agent] = (
-        override_get_current_agent
-    )
+    app.dependency_overrides[get_current_agent] = override_get_current_agent
 
     try:
         with TestClient(app) as test_client:
             yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+
+
+@pytest.fixture
+def customer_client(db_session):
+    previous_overrides = app.dependency_overrides.copy()
+
+    customer = Customer(
+        full_name="Dashboard Customer",
+        email="dashboard@example.com",
+        phone="+256700000010",
+        password_hash="test-password-hash",
+    )
+
+    other_customer = Customer(
+        full_name="Other Customer",
+        email="other@example.com",
+        phone=None,
+        password_hash="another-test-hash",
+    )
+
+    db_session.add_all([customer, other_customer])
+    db_session.flush()
+
+    now = datetime.now(UTC)
+
+    statuses = [
+        TicketStatus.OPEN,
+        TicketStatus.IN_PROGRESS,
+        TicketStatus.WAITING_ON_CUSTOMER,
+        TicketStatus.RESOLVED,
+        TicketStatus.CLOSED,
+        TicketStatus.OPEN,
+    ]
+
+    dashboard_tickets = [
+        Ticket(
+            customer_id=customer.id,
+            subject=f"Dashboard ticket {index + 1}",
+            description="This description must not appear in the dashboard.",
+            status=ticket_status,
+            priority=TicketPriority.NORMAL,
+            created_at=now - timedelta(days=index),
+            updated_at=now - timedelta(minutes=index),
+        )
+        for index, ticket_status in enumerate(statuses)
+    ]
+
+    other_ticket = Ticket(
+        customer_id=other_customer.id,
+        subject="Another customer's ticket",
+        description="This belongs to a different customer.",
+        status=TicketStatus.OPEN,
+        priority=TicketPriority.HIGH,
+    )
+
+    db_session.add_all([*dashboard_tickets, other_ticket])
+    db_session.commit()
+    db_session.refresh(customer)
+
+    def override_get_db():
+        yield db_session
+
+    def override_get_current_customer():
+        return customer
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_customer] = override_get_current_customer
+
+    try:
+        with TestClient(app) as test_client:
+            yield {
+                "client": test_client,
+                "customer": customer,
+                "other_customer": other_customer,
+            }
     finally:
         app.dependency_overrides.clear()
         app.dependency_overrides.update(previous_overrides)
@@ -117,9 +196,7 @@ def sample_customers(db_session):
         created_at=now,
     )
 
-    db_session.add_all(
-        [first_customer, second_customer, third_customer]
-    )
+    db_session.add_all([first_customer, second_customer, third_customer])
     db_session.flush()
 
     tickets = [
@@ -277,9 +354,7 @@ def test_get_customer_returns_customer_details(
 ):
     customer = sample_customers["jane"]
 
-    response = agent_client.get(
-        f"/api/v1/customers/{customer.id}"
-    )
+    response = agent_client.get(f"/api/v1/customers/{customer.id}")
 
     assert response.status_code == 200
 
@@ -299,9 +374,7 @@ def test_get_customer_returns_zero_ticket_count(
 ):
     customer = sample_customers["mary"]
 
-    response = agent_client.get(
-        f"/api/v1/customers/{customer.id}"
-    )
+    response = agent_client.get(f"/api/v1/customers/{customer.id}")
 
     assert response.status_code == 200
     assert response.json()["ticket_count"] == 0
@@ -344,9 +417,7 @@ def test_get_customer_tickets_returns_ticket_history(
 ):
     customer = sample_customers["jane"]
 
-    response = agent_client.get(
-        f"/api/v1/customers/{customer.id}/tickets"
-    )
+    response = agent_client.get(f"/api/v1/customers/{customer.id}/tickets")
 
     assert response.status_code == 200
 
@@ -377,9 +448,7 @@ def test_get_customer_tickets_returns_empty_list_when_customer_has_no_tickets(
 ):
     customer = sample_customers["mary"]
 
-    response = agent_client.get(
-        f"/api/v1/customers/{customer.id}/tickets"
-    )
+    response = agent_client.get(f"/api/v1/customers/{customer.id}/tickets")
 
     assert response.status_code == 200
     assert response.json() == []
@@ -388,9 +457,7 @@ def test_get_customer_tickets_returns_empty_list_when_customer_has_no_tickets(
 def test_get_customer_tickets_returns_404_for_missing_customer(
     agent_client,
 ):
-    response = agent_client.get(
-        "/api/v1/customers/999/tickets"
-    )
+    response = agent_client.get("/api/v1/customers/999/tickets")
 
     assert response.status_code == 404
     assert response.json() == {
@@ -401,9 +468,7 @@ def test_get_customer_tickets_returns_404_for_missing_customer(
 def test_get_customer_tickets_rejects_invalid_customer_id(
     agent_client,
 ):
-    response = agent_client.get(
-        "/api/v1/customers/invalid/tickets"
-    )
+    response = agent_client.get("/api/v1/customers/invalid/tickets")
 
     assert response.status_code == 422
 
@@ -415,3 +480,289 @@ def test_get_customer_tickets_requires_authentication(client):
     assert response.json() == {
         "detail": "Invalid or missing authentication credentials.",
     }
+
+
+# -------------------------------------------------------------------
+# Customer dashboard
+# -------------------------------------------------------------------
+
+
+def test_customer_dashboard_returns_profile_ticket_counts_and_recent_tickets(
+    customer_client,
+):
+    response = customer_client["client"].get("/api/v1/customers/me/dashboard")
+
+    assert response.status_code == 200
+
+    data = response.json()
+    customer = customer_client["customer"]
+
+    assert data["customer"]["id"] == customer.id
+    assert data["customer"]["full_name"] == "Dashboard Customer"
+    assert data["customer"]["email"] == "dashboard@example.com"
+    assert data["customer"]["phone"] == "+256700000010"
+
+    assert data["total_tickets"] == 6
+
+    assert data["ticket_counts"] == {
+        "open": 2,
+        "in_progress": 1,
+        "waiting_on_customer": 1,
+        "resolved": 1,
+        "closed": 1,
+    }
+
+    recent_tickets = data["recent_tickets"]
+
+    assert len(recent_tickets) == 5
+
+    assert [ticket["subject"] for ticket in recent_tickets] == [
+        "Dashboard ticket 1",
+        "Dashboard ticket 2",
+        "Dashboard ticket 3",
+        "Dashboard ticket 4",
+        "Dashboard ticket 5",
+    ]
+
+    assert recent_tickets[0]["status"] == "open"
+    assert recent_tickets[1]["status"] == "in_progress"
+
+    for ticket in recent_tickets:
+        assert "id" in ticket
+        assert "priority" in ticket
+        assert "created_at" in ticket
+        assert "updated_at" in ticket
+        assert "description" not in ticket
+
+    assert "password_hash" not in data
+    assert "password_hash" not in data["customer"]
+
+
+def test_customer_dashboard_only_returns_authenticated_customers_tickets(
+    customer_client,
+):
+    response = customer_client["client"].get("/api/v1/customers/me/dashboard")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    subjects = [ticket["subject"] for ticket in data["recent_tickets"]]
+
+    assert "Another customer's ticket" not in subjects
+
+
+def test_customer_dashboard_requires_customer_authentication(client):
+    response = client.get("/api/v1/customers/me/dashboard")
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid or missing authentication credentials.",
+    }
+
+
+# -------------------------------------------------------------------
+# Customer self-service ticket submission and history
+# -------------------------------------------------------------------
+
+
+def test_customer_can_submit_ticket(
+    customer_client,
+    db_session,
+):
+    customer = customer_client["customer"]
+
+    response = customer_client["client"].post(
+        "/api/v1/customers/me/tickets",
+        json={
+            "subject": "Unable to access my account",
+            "description": "I cannot log into my account.",
+            "priority": "high",
+        },
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["subject"] == "Unable to access my account"
+    assert data["status"] == "open"
+    assert data["priority"] == "high"
+    assert "id" in data
+    assert "created_at" in data
+    assert "updated_at" in data
+
+    saved_ticket = db_session.get(Ticket, data["id"])
+
+    assert saved_ticket is not None
+    assert saved_ticket.customer_id == customer.id
+    assert saved_ticket.description == "I cannot log into my account."
+    assert saved_ticket.status == TicketStatus.OPEN
+    assert saved_ticket.priority == TicketPriority.HIGH
+
+
+def test_customer_ticket_submission_defaults_to_normal_priority(
+    customer_client,
+):
+    response = customer_client["client"].post(
+        "/api/v1/customers/me/tickets",
+        json={
+            "subject": "Payment issue",
+            "description": "My payment is not reflecting.",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["priority"] == "normal"
+
+
+def test_customer_cannot_supply_customer_id_when_submitting_ticket(
+    customer_client,
+):
+    other_customer = customer_client["other_customer"]
+
+    response = customer_client["client"].post(
+        "/api/v1/customers/me/tickets",
+        json={
+            "customer_id": other_customer.id,
+            "subject": "Account issue",
+            "description": "I need help with my account.",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {
+            "subject": "",
+            "description": "I need help.",
+        },
+        {
+            "subject": "   ",
+            "description": "I need help.",
+        },
+        {
+            "subject": "Account issue",
+            "description": "",
+        },
+        {
+            "subject": "Account issue",
+            "description": "   ",
+        },
+        {
+            "subject": "A" * 201,
+            "description": "I need help.",
+        },
+        {
+            "subject": "Account issue",
+            "description": "I need help.",
+            "priority": "critical",
+        },
+    ],
+)
+def test_customer_ticket_submission_rejects_invalid_data(
+    customer_client,
+    payload,
+):
+    response = customer_client["client"].post(
+        "/api/v1/customers/me/tickets",
+        json=payload,
+    )
+
+    assert response.status_code == 422
+
+
+def test_customer_ticket_submission_requires_authentication(client):
+    response = client.post(
+        "/api/v1/customers/me/tickets",
+        json={
+            "subject": "Account issue",
+            "description": "I need help.",
+        },
+    )
+
+    assert response.status_code == 401
+
+
+def test_customer_can_view_own_ticket_history(
+    customer_client,
+):
+    response = customer_client["client"].get("/api/v1/customers/me/tickets")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 6
+    assert data["limit"] == 20
+    assert data["offset"] == 0
+    assert len(data["items"]) == 6
+
+    assert data["items"][0]["subject"] == "Dashboard ticket 1"
+
+    for ticket in data["items"]:
+        assert "id" in ticket
+        assert "subject" in ticket
+        assert "status" in ticket
+        assert "priority" in ticket
+        assert "created_at" in ticket
+        assert "updated_at" in ticket
+
+        assert "customer_id" not in ticket
+        assert "description" not in ticket
+        assert "customer" not in ticket
+        assert "messages" not in ticket
+
+    subjects = [ticket["subject"] for ticket in data["items"]]
+
+    assert "Another customer's ticket" not in subjects
+
+
+def test_customer_ticket_history_supports_pagination(
+    customer_client,
+):
+    response = customer_client["client"].get(
+        "/api/v1/customers/me/tickets",
+        params={"limit": 2, "offset": 1},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 6
+    assert data["limit"] == 2
+    assert data["offset"] == 1
+    assert len(data["items"]) == 2
+
+    assert data["items"][0]["subject"] == "Dashboard ticket 2"
+    assert data["items"][1]["subject"] == "Dashboard ticket 3"
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+    ],
+)
+def test_customer_ticket_history_rejects_invalid_pagination(
+    customer_client,
+    params,
+):
+    response = customer_client["client"].get(
+        "/api/v1/customers/me/tickets",
+        params=params,
+    )
+
+    assert response.status_code == 422
+
+
+def test_customer_ticket_history_requires_authentication(client):
+    response = client.get("/api/v1/customers/me/tickets")
+
+    assert response.status_code == 401

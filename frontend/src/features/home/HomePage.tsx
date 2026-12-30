@@ -12,10 +12,13 @@ function HomePage() {
         </Link>
 
         <nav aria-label="Main navigation" className="home-navigation">
-          <Link to="/login" className="home-sign-in">
-            Sign In
+          <Link to="/customer/login" className="home-sign-in">
+            Customer Sign In
           </Link>
-          <Link to="/login" className="home-nav-cta">
+          <Link to="/login" className="home-agent-sign-in">
+            Agent Sign In
+          </Link>
+          <Link to="/register" className="home-nav-cta">
             Get Support
           </Link>
         </nav>
@@ -36,11 +39,11 @@ function HomePage() {
             </p>
 
             <div className="home-hero-actions">
-              <Link to="/login" className="home-primary-cta">
+              <Link to="/register" className="home-primary-cta">
                 Get Support
               </Link>
 
-              <Link to="/login" className="home-secondary-cta">
+              <Link to="/customer/login" className="home-secondary-cta">
                 Sign In
               </Link>
             </div>
@@ -59,7 +62,7 @@ function HomePage() {
               <div className="home-card-ticket">
                 <span className="home-ticket-dot" />
                 Support request
-                <span className="home-ticket-arrow">→</span>
+                <span className="home-ticket-arrow">ΓåÆ</span>
               </div>
 
               <div className="home-card-footer">
@@ -116,7 +119,7 @@ function HomePage() {
           TicketPilot
         </Link>
         <p>Support that keeps things moving.</p>
-        <span>© {new Date().getFullYear()} TicketPilot</span>
+        <span>┬⌐ {new Date().getFullYear()} TicketPilot</span>
       </footer>
     </div>
   )

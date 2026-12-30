@@ -1,4 +1,3 @@
-
 from sqlalchemy import inspect
 
 from backend.app.models.customer import Customer
@@ -11,6 +10,7 @@ def test_customer_has_expected_columns():
         "id",
         "full_name",
         "email",
+        "password_hash",
         "phone",
         "created_at",
     }
@@ -47,6 +47,7 @@ def test_customer_created_at_is_required():
     assert columns["created_at"].nullable is False
     assert columns["created_at"].default is not None
 
+
 def test_customer_created_at_default_is_timezone_aware():
     columns = inspect(Customer).columns
 
@@ -55,8 +56,15 @@ def test_customer_created_at_default_is_timezone_aware():
     assert created_at.tzinfo is not None
     assert created_at.utcoffset().total_seconds() == 0
 
+
 def test_customer_has_tickets_relationship():
     relationships = inspect(Customer).relationships
 
     assert "tickets" in relationships
     assert relationships["tickets"].back_populates == "customer"
+
+
+def test_customer_password_hash_is_optional():
+    columns = inspect(Customer).columns
+
+    assert columns["password_hash"].nullable is True

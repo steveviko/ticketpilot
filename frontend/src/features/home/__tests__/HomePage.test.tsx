@@ -21,18 +21,38 @@ describe('HomePage', () => {
     ).toBeInTheDocument()
   })
 
-  it('displays the main navigation', () => {
+  it('provides separate customer and agent sign-in links', () => {
     renderHomePage()
 
     const navigation = screen.getByRole('navigation', {
       name: /main navigation/i,
     })
 
-    expect(navigation).toBeInTheDocument()
+    expect(
+      within(navigation).getByRole('link', {
+        name: /customer sign in/i,
+      }),
+    ).toHaveAttribute('href', '/customer/login')
 
     expect(
-      within(navigation).getByRole('link', { name: /sign in/i }),
+      within(navigation).getByRole('link', {
+        name: /agent sign in/i,
+      }),
     ).toHaveAttribute('href', '/login')
+  })
+
+  it('directs the header get support link to customer registration', () => {
+    renderHomePage()
+
+    const navigation = screen.getByRole('navigation', {
+      name: /main navigation/i,
+    })
+
+    expect(
+      within(navigation).getByRole('link', {
+        name: /get support/i,
+      }),
+    ).toHaveAttribute('href', '/register')
   })
 
   it('displays the main support message', () => {
@@ -45,14 +65,24 @@ describe('HomePage', () => {
     ).toBeInTheDocument()
   })
 
-  it('provides a get support call to action', () => {
+  it('directs the hero get support action to customer registration', () => {
     renderHomePage()
 
     const main = screen.getByRole('main')
 
     expect(
       within(main).getByRole('link', { name: /get support/i }),
-    ).toBeInTheDocument()
+    ).toHaveAttribute('href', '/register')
+  })
+
+  it('directs the hero sign in action to customer login', () => {
+    renderHomePage()
+
+    const main = screen.getByRole('main')
+
+    expect(
+      within(main).getByRole('link', { name: /^sign in$/i }),
+    ).toHaveAttribute('href', '/customer/login')
   })
 
   it('explains the main benefits of TicketPilot', () => {

@@ -2,11 +2,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
-import { login } from '../api/auth'
+import {
+  login,
+  loginCustomer,
+} from '../api/auth'
 import { getTickets } from '../api/tickets'
 
 vi.mock('../api/auth', () => ({
   login: vi.fn(),
+  loginCustomer: vi.fn(),
+  registerCustomer: vi.fn(),
 }))
 
 vi.mock('../api/tickets', () => ({
@@ -146,5 +151,55 @@ describe('TicketPilot application shell', () => {
     expect(
       screen.getByRole('heading', { name: /welcome back/i }),
     ).toBeInTheDocument()
+  })
+
+  it('displays the customer login page at the customer login route', () => {
+    window.history.pushState({}, '', '/customer/login')
+
+    render(<App />)
+
+    expect(
+      screen.getByRole('heading', { name: /customer sign in/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('displays the customer registration page at the register route', () => {
+    window.history.pushState({}, '', '/register')
+
+    render(<App />)
+
+    expect(
+      screen.getByRole('heading', { name: /create your account/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('does not use the agent login endpoint for customer login', async () => {
+    vi.mocked(loginCustomer).mockResolvedValue({
+      access_token: 'customer-access-token',
+      token_type: 'bearer',
+    })
+
+    window.history.pushState({}, '', '/customer/login')
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secure-password' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    await waitFor(() => {
+      expect(loginCustomer).toHaveBeenCalledWith({
+        email: 'customer@example.com',
+        password: 'secure-password',
+      })
+    })
+
+    expect(login).not.toHaveBeenCalled()
   })
 })
