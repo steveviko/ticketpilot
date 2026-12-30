@@ -1,0 +1,99 @@
+
+[
+  {
+    "id": "TKT-001",
+    "subject": "I was charged twice for my purchase",
+    "body": "Hello, I noticed two deductions from my account for the same purchase. Please investigate the duplicate payment.",
+    "customer_email": "amanda@example.com",
+    "order_id": "ORD-1002",
+    "expected_category": "billing"
+  },
+  {
+    "id": "TKT-002",
+    "subject": "Request for a refund",
+    "body": "I would like my money back for this order. Please check whether I qualify for a refund.",
+    "customer_email": "brian@example.com",
+    "order_id": "ORD-1002",
+    "expected_category": "billing"
+  },
+  {
+    "id": "TKT-003",
+    "subject": "Refund request for a completed delivery",
+    "body": "My package was delivered, but I am unhappy with the purchase and would like a refund.",
+    "customer_email": "carol@example.com",
+    "order_id": "ORD-1003",
+    "expected_category": "billing"
+  },
+  {
+    "id": "TKT-004",
+    "subject": "Where is my package?",
+    "body": "I placed an order several days ago and would like to know its current shipping status.",
+    "customer_email": "daniel@example.com",
+    "order_id": "ORD-1001",
+    "expected_category": "shipping"
+  },
+  {
+    "id": "TKT-005",
+    "subject": "My delivery has not arrived",
+    "body": "The tracking information says my order is still being processed. Can you check its status?",
+    "customer_email": "ella@example.com",
+    "order_id": "ORD-1002",
+    "expected_category": "shipping"
+  },
+  {
+    "id": "TKT-006",
+    "subject": "Please confirm my order status",
+    "body": "I need an update on my order. Has it shipped yet, or is it still pending?",
+    "customer_email": "frank@example.com",
+    "order_id": "ORD-1004",
+    "expected_category": "shipping"
+  },
+  {
+    "id": "TKT-007",
+    "subject": "The application crashes when I log in",
+    "body": "Every time I try to log in, the application crashes and displays an unexpected error. Please investigate this bug.",
+    "customer_email": "grace@example.com",
+    "order_id": null,
+    "expected_category": "bug"
+  },
+  {
+    "id": "TKT-008",
+    "subject": "Checkout page is broken",
+    "body": "The checkout page is not working. I receive an error whenever I click the payment button.",
+    "customer_email": "henry@example.com",
+    "order_id": null,
+    "expected_category": "bug"
+  },
+  {
+    "id": "TKT-009",
+    "subject": "I cannot reset my password",
+    "body": "The password reset page keeps failing and does not send the reset link. Please help.",
+    "customer_email": "irene@example.com",
+    "order_id": null,
+    "expected_category": "bug"
+  },
+  {
+    "id": "TKT-010",
+    "subject": "How do I update my account details?",
+    "body": "I want to change the name and contact information associated with my account. Please guide me.",
+    "customer_email": "james@example.com",
+    "order_id": null,
+    "expected_category": "other"
+  },
+  {
+    "id": "TKT-011",
+    "subject": "Question about available services",
+    "body": "Could you explain what services TicketPilot support can help customers with?",
+    "customer_email": "karen@example.com",
+    "order_id": null,
+    "expected_category": "other"
+  },
+  {
+    "id": "TKT-012",
+    "subject": "The tracking page crashes when I check my parcel",
+    "body": "My parcel is still in transit, but the tracking page crashes whenever I open it. Please investigate the application error rather than the delivery status.",
+    "customer_email": "leo@example.com",
+    "order_id": "ORD-1001",
+    "expected_category": "bug"
+  }
+]

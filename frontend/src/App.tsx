@@ -8,6 +8,7 @@ import {
   Routes,
   useNavigate,
 } from 'react-router-dom'
+
 import DashboardPage from './features/dashboard/DashboardPage'
 import LoginPage from './features/auth/LoginPage'
 import CustomerLoginPage from './features/auth/CustomerLoginPage'
@@ -18,6 +19,8 @@ import TicketDetailPage from './features/tickets/details/TicketDetailPage'
 import CustomersPage from './features/customers/CustomersPage'
 import CustomerDetailPage from './features/customers/CustomerDetailPage'
 import HomePage from './features/home/HomePage'
+import TriagePage from './features/triage/TriagePage'
+
 import './App.css'
 
 interface DashboardLayoutProps {
@@ -28,6 +31,7 @@ interface DashboardLayoutProps {
 const navigationItems = [
   { label: 'Dashboard', path: '/dashboard' },
   { label: 'Tickets', path: '/tickets' },
+  { label: 'AI Triage', path: '/ai-triage' },
   { label: 'Customers', path: '/customers' },
   { label: 'Settings', path: '/settings' },
 ]
@@ -114,6 +118,11 @@ function DashboardLayout({
             />
 
             <Route
+              path="/ai-triage"
+              element={<TriagePage accessToken={accessToken} />}
+            />
+
+            <Route
               path="/settings"
               element={<h2>Settings</h2>}
             />
@@ -133,6 +142,7 @@ function AppRoutes() {
   const [agentAccessToken, setAgentAccessToken] = useState<string | null>(
     null,
   )
+
   const [customerAccessToken, setCustomerAccessToken] = useState<
     string | null
   >(null)
