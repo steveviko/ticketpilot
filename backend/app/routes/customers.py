@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -18,6 +18,9 @@ from backend.app.schemas.customer import (
     CustomerDashboardTicket,
     CustomerListResponse,
     CustomerResponse,
+    CustomerTicketCreate,
+    CustomerTicketListResponse,
+    CustomerTicketSummary,
 )
 from backend.app.schemas.ticket import TicketResponse
 
@@ -75,6 +78,81 @@ def get_customer_dashboard(
         recent_tickets=[
             CustomerDashboardTicket.model_validate(ticket) for ticket in recent_tickets
         ],
+    )
+
+
+@router.post(
+    "/me/tickets",
+    response_model=CustomerTicketSummary,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_customer_ticket(
+    ticket_data: CustomerTicketCreate,
+    current_customer: Annotated[
+        Customer,
+        Depends(get_current_customer),
+    ],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """Allow an authenticated customer to submit their own ticket."""
+
+    ticket = Ticket(
+        customer_id=current_customer.id,
+        subject=ticket_data.subject,
+        description=ticket_data.description,
+        status=TicketStatus.OPEN,
+        priority=ticket_data.priority,
+    )
+
+    db.add(ticket)
+    db.commit()
+    db.refresh(ticket)
+
+    return CustomerTicketSummary.model_validate(ticket)
+
+
+@router.get(
+    "/me/tickets",
+    response_model=CustomerTicketListResponse,
+)
+def list_customer_tickets(
+    current_customer: Annotated[
+        Customer,
+        Depends(get_current_customer),
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    """Return paginated ticket history belonging to the authenticated customer."""
+
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(Ticket)
+            .where(Ticket.customer_id == current_customer.id)
+        )
+        or 0
+    )
+
+    statement = (
+        select(Ticket)
+        .where(Ticket.customer_id == current_customer.id)
+        .order_by(
+            Ticket.created_at.desc(),
+            Ticket.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+    )
+
+    tickets = db.scalars(statement).all()
+
+    return CustomerTicketListResponse(
+        items=[CustomerTicketSummary.model_validate(ticket) for ticket in tickets],
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
 

@@ -559,3 +559,210 @@ def test_customer_dashboard_requires_customer_authentication(client):
     assert response.json() == {
         "detail": "Invalid or missing authentication credentials.",
     }
+
+
+# -------------------------------------------------------------------
+# Customer self-service ticket submission and history
+# -------------------------------------------------------------------
+
+
+def test_customer_can_submit_ticket(
+    customer_client,
+    db_session,
+):
+    customer = customer_client["customer"]
+
+    response = customer_client["client"].post(
+        "/api/v1/customers/me/tickets",
+        json={
+            "subject": "Unable to access my account",
+            "description": "I cannot log into my account.",
+            "priority": "high",
+        },
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["subject"] == "Unable to access my account"
+    assert data["status"] == "open"
+    assert data["priority"] == "high"
+    assert "id" in data
+    assert "created_at" in data
+    assert "updated_at" in data
+
+    saved_ticket = db_session.get(Ticket, data["id"])
+
+    assert saved_ticket is not None
+    assert saved_ticket.customer_id == customer.id
+    assert saved_ticket.description == "I cannot log into my account."
+    assert saved_ticket.status == TicketStatus.OPEN
+    assert saved_ticket.priority == TicketPriority.HIGH
+
+
+def test_customer_ticket_submission_defaults_to_normal_priority(
+    customer_client,
+):
+    response = customer_client["client"].post(
+        "/api/v1/customers/me/tickets",
+        json={
+            "subject": "Payment issue",
+            "description": "My payment is not reflecting.",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["priority"] == "normal"
+
+
+def test_customer_cannot_supply_customer_id_when_submitting_ticket(
+    customer_client,
+):
+    other_customer = customer_client["other_customer"]
+
+    response = customer_client["client"].post(
+        "/api/v1/customers/me/tickets",
+        json={
+            "customer_id": other_customer.id,
+            "subject": "Account issue",
+            "description": "I need help with my account.",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {
+            "subject": "",
+            "description": "I need help.",
+        },
+        {
+            "subject": "   ",
+            "description": "I need help.",
+        },
+        {
+            "subject": "Account issue",
+            "description": "",
+        },
+        {
+            "subject": "Account issue",
+            "description": "   ",
+        },
+        {
+            "subject": "A" * 201,
+            "description": "I need help.",
+        },
+        {
+            "subject": "Account issue",
+            "description": "I need help.",
+            "priority": "critical",
+        },
+    ],
+)
+def test_customer_ticket_submission_rejects_invalid_data(
+    customer_client,
+    payload,
+):
+    response = customer_client["client"].post(
+        "/api/v1/customers/me/tickets",
+        json=payload,
+    )
+
+    assert response.status_code == 422
+
+
+def test_customer_ticket_submission_requires_authentication(client):
+    response = client.post(
+        "/api/v1/customers/me/tickets",
+        json={
+            "subject": "Account issue",
+            "description": "I need help.",
+        },
+    )
+
+    assert response.status_code == 401
+
+
+def test_customer_can_view_own_ticket_history(
+    customer_client,
+):
+    response = customer_client["client"].get("/api/v1/customers/me/tickets")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 6
+    assert data["limit"] == 20
+    assert data["offset"] == 0
+    assert len(data["items"]) == 6
+
+    assert data["items"][0]["subject"] == "Dashboard ticket 1"
+
+    for ticket in data["items"]:
+        assert "id" in ticket
+        assert "subject" in ticket
+        assert "status" in ticket
+        assert "priority" in ticket
+        assert "created_at" in ticket
+        assert "updated_at" in ticket
+
+        assert "customer_id" not in ticket
+        assert "description" not in ticket
+        assert "customer" not in ticket
+        assert "messages" not in ticket
+
+    subjects = [ticket["subject"] for ticket in data["items"]]
+
+    assert "Another customer's ticket" not in subjects
+
+
+def test_customer_ticket_history_supports_pagination(
+    customer_client,
+):
+    response = customer_client["client"].get(
+        "/api/v1/customers/me/tickets",
+        params={"limit": 2, "offset": 1},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 6
+    assert data["limit"] == 2
+    assert data["offset"] == 1
+    assert len(data["items"]) == 2
+
+    assert data["items"][0]["subject"] == "Dashboard ticket 2"
+    assert data["items"][1]["subject"] == "Dashboard ticket 3"
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+    ],
+)
+def test_customer_ticket_history_rejects_invalid_pagination(
+    customer_client,
+    params,
+):
+    response = customer_client["client"].get(
+        "/api/v1/customers/me/tickets",
+        params=params,
+    )
+
+    assert response.status_code == 422
+
+
+def test_customer_ticket_history_requires_authentication(client):
+    response = client.get("/api/v1/customers/me/tickets")
+
+    assert response.status_code == 401
