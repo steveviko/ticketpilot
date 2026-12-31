@@ -8,6 +8,12 @@ import {
 } from '../api/auth'
 import { getTickets } from '../api/tickets'
 import { triageTicket } from '../api/triage'
+import {
+  getCustomerDashboard,
+  getCustomerTickets,
+} from '../api/customerPortal'
+import type { CustomerDashboardResponse } from '../types/customerDashboard'
+import type { CustomerTicketListResponse } from '../types/customerTickets'
 
 vi.mock('../api/auth', () => ({
   login: vi.fn(),
@@ -21,6 +27,12 @@ vi.mock('../api/tickets', () => ({
 
 vi.mock('../api/triage', () => ({
   triageTicket: vi.fn(),
+}))
+
+vi.mock('../api/customerPortal', () => ({
+  getCustomerDashboard: vi.fn(),
+  createCustomerTicket: vi.fn(),
+  getCustomerTickets: vi.fn(),
 }))
 
 const mockTicketsResponse = {
@@ -46,12 +58,65 @@ const mockTicketsResponse = {
   offset: 0,
 }
 
+const mockCustomerDashboard: CustomerDashboardResponse = {
+  customer: {
+    id: 12,
+    full_name: 'Jane Doe',
+    email: 'jane@example.com',
+    phone: null,
+    created_at: '2026-12-28T10:00:00Z',
+  },
+  total_tickets: 3,
+  ticket_counts: {
+    open: 1,
+    in_progress: 1,
+    waiting_on_customer: 0,
+    resolved: 1,
+    closed: 0,
+  },
+  recent_tickets: [
+    {
+      id: 1042,
+      subject: 'Where is my order?',
+      status: 'open',
+      priority: 'high',
+      created_at: '2026-12-28T11:00:00Z',
+      updated_at: '2026-12-28T12:00:00Z',
+    },
+  ],
+}
+
+const mockCustomerTickets: CustomerTicketListResponse = {
+  items: [
+    {
+      id: 1043,
+      subject: 'I need help with my account',
+      status: 'open',
+      priority: 'normal',
+      created_at: '2026-12-29T09:00:00Z',
+      updated_at: '2026-12-29T09:00:00Z',
+    },
+  ],
+  total: 1,
+  limit: 20,
+  offset: 0,
+}
+
 describe('TicketPilot application shell', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+
     window.history.pushState({}, '', '/')
 
     vi.mocked(getTickets).mockResolvedValue(mockTicketsResponse)
+
+    vi.mocked(getCustomerDashboard).mockResolvedValue(
+      mockCustomerDashboard,
+    )
+
+    vi.mocked(getCustomerTickets).mockResolvedValue(
+      mockCustomerTickets,
+    )
   })
 
   it('displays the public homepage at the root route', () => {
@@ -70,7 +135,6 @@ describe('TicketPilot application shell', () => {
 
   it('displays the login page at the login route', () => {
     window.history.pushState({}, '', '/login')
-
     render(<App />)
 
     expect(
@@ -80,7 +144,6 @@ describe('TicketPilot application shell', () => {
 
   it('redirects unauthenticated users from protected routes to login', () => {
     window.history.pushState({}, '', '/dashboard')
-
     render(<App />)
 
     expect(
@@ -95,7 +158,6 @@ describe('TicketPilot application shell', () => {
     })
 
     window.history.pushState({}, '', '/login')
-
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
@@ -136,7 +198,6 @@ describe('TicketPilot application shell', () => {
     })
 
     window.history.pushState({}, '', '/login')
-
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
@@ -149,7 +210,9 @@ describe('TicketPilot application shell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
 
-    await screen.findByRole('navigation', { name: /main navigation/i })
+    await screen.findByRole('navigation', {
+      name: /main navigation/i,
+    })
 
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }))
 
@@ -160,7 +223,6 @@ describe('TicketPilot application shell', () => {
 
   it('displays the customer login page at the customer login route', () => {
     window.history.pushState({}, '', '/customer/login')
-
     render(<App />)
 
     expect(
@@ -170,7 +232,6 @@ describe('TicketPilot application shell', () => {
 
   it('displays the customer registration page at the register route', () => {
     window.history.pushState({}, '', '/register')
-
     render(<App />)
 
     expect(
@@ -185,7 +246,6 @@ describe('TicketPilot application shell', () => {
     })
 
     window.history.pushState({}, '', '/customer/login')
-
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
@@ -215,7 +275,6 @@ describe('TicketPilot application shell', () => {
     })
 
     window.history.pushState({}, '', '/login')
-
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
@@ -252,7 +311,6 @@ describe('TicketPilot application shell', () => {
     })
 
     window.history.pushState({}, '', '/login')
-
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
@@ -302,18 +360,15 @@ describe('TicketPilot application shell', () => {
 
   it('redirects unauthenticated users from AI Triage to agent login', () => {
     window.history.pushState({}, '', '/ai-triage')
-
     render(<App />)
 
     expect(
       screen.getByRole('heading', { name: /welcome back/i }),
     ).toBeInTheDocument()
   })
-})
 
   it('makes the global assistant available to public visitors', () => {
     window.history.pushState({}, '', '/')
-
     render(<App />)
 
     fireEvent.click(
@@ -336,7 +391,6 @@ describe('TicketPilot application shell', () => {
     })
 
     window.history.pushState({}, '', '/customer/login')
-
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
@@ -376,7 +430,6 @@ describe('TicketPilot application shell', () => {
     })
 
     window.history.pushState({}, '', '/login')
-
     render(<App />)
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
@@ -405,3 +458,123 @@ describe('TicketPilot application shell', () => {
 
     expect(screen.getByText('Agent support')).toBeInTheDocument()
   })
+
+  it('navigates from the public homepage to customer sign in', () => {
+    window.history.pushState({}, '', '/')
+    render(<App />)
+
+    const customerSignInLink = screen
+      .getAllByRole('link')
+      .find((link) => link.getAttribute('href') === '/customer/login')
+
+    expect(customerSignInLink).toBeDefined()
+    fireEvent.click(customerSignInLink!)
+
+    expect(
+      screen.getByRole('heading', { name: /customer sign in/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('navigates from customer sign in to registration', () => {
+    window.history.pushState({}, '', '/customer/login')
+    render(<App />)
+
+    const registrationLink = screen
+      .getAllByRole('link')
+      .find((link) => link.getAttribute('href') === '/register')
+
+    expect(registrationLink).toBeDefined()
+    fireEvent.click(registrationLink!)
+
+    expect(
+      screen.getByRole('heading', { name: /create your account/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('navigates from customer registration back to customer sign in', () => {
+    window.history.pushState({}, '', '/register')
+    render(<App />)
+
+    const customerSignInLink = screen
+      .getAllByRole('link')
+      .find((link) => link.getAttribute('href') === '/customer/login')
+
+    expect(customerSignInLink).toBeDefined()
+    fireEvent.click(customerSignInLink!)
+
+    expect(
+      screen.getByRole('heading', { name: /customer sign in/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('allows an authenticated customer to navigate from dashboard to homepage and back', async () => {
+    vi.mocked(loginCustomer).mockResolvedValue({
+      access_token: 'customer-access-token',
+      token_type: 'bearer',
+    })
+
+    window.history.pushState({}, '', '/customer/login')
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secure-password' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    // Wait for successful authentication and dashboard data loading.
+    expect(
+      await screen.findByRole('heading', {
+        name: /welcome, jane doe/i,
+      }),
+    ).toBeInTheDocument()
+
+    expect(window.location.pathname).toBe('/customer/dashboard')
+
+    // Navigate from the customer dashboard to the homepage.
+    const dashboardHomeLink = screen.getByRole('link', {
+      name: /ticketpilot home/i,
+    })
+
+    expect(dashboardHomeLink).toHaveAttribute('href', '/')
+
+    fireEvent.click(dashboardHomeLink)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: /support that keeps things moving/i,
+      }),
+    ).toBeInTheDocument()
+
+    expect(window.location.pathname).toBe('/')
+
+    // The authenticated homepage must provide a route back to the dashboard.
+    const customerDashboardLink = screen.getByRole('link', {
+      name: /my dashboard/i,
+    })
+
+    expect(customerDashboardLink).toHaveAttribute(
+      'href',
+      '/customer/dashboard',
+    )
+
+    fireEvent.click(customerDashboardLink)
+
+    // Confirm that the customer returns to the dashboard without signing in again.
+    expect(
+      await screen.findByRole('heading', {
+        name: /welcome, jane doe/i,
+      }),
+    ).toBeInTheDocument()
+
+    expect(window.location.pathname).toBe('/customer/dashboard')
+
+    expect(getCustomerDashboard).toHaveBeenCalledWith(
+      'customer-access-token',
+    )
+  })
+})

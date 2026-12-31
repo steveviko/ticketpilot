@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   createCustomerTicket,
   getCustomerDashboard,
@@ -9,6 +10,7 @@ import type { CustomerDashboardResponse } from '../../types/customerDashboard'
 import type { CustomerTicketListResponse } from '../../types/customerTickets'
 import type { TicketPriority } from '../../types/ticket'
 import './CustomerDashboardPage.css'
+import './CustomerDashboardNavigation.css'
 
 interface CustomerDashboardPageProps {
   accessToken: string
@@ -45,6 +47,19 @@ function formatStatus(status: string): string {
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ')
+}
+
+function CustomerDashboardBrand() {
+  return (
+    <Link
+      to="/"
+      className="customer-dashboard-brand"
+      aria-label="TicketPilot home"
+    >
+      <span className="customer-dashboard-brand-mark">T</span>
+      <span>TicketPilot</span>
+    </Link>
+  )
 }
 
 function CustomerDashboardPage({
@@ -196,6 +211,12 @@ function CustomerDashboardPage({
   if (isLoading) {
     return (
       <main className="customer-dashboard">
+        <header className="customer-dashboard-header">
+          <div>
+            <CustomerDashboardBrand />
+          </div>
+        </header>
+
         <div className="customer-dashboard-state" role="status">
           Loading your dashboard...
         </div>
@@ -206,6 +227,20 @@ function CustomerDashboardPage({
   if (hasError || !dashboard) {
     return (
       <main className="customer-dashboard">
+        <header className="customer-dashboard-header">
+          <div>
+            <CustomerDashboardBrand />
+          </div>
+
+          <button
+            className="customer-dashboard-signout"
+            type="button"
+            onClick={onLogout}
+          >
+            Sign Out
+          </button>
+        </header>
+
         <div className="customer-dashboard-state customer-dashboard-error">
           <h1>We couldn't load your dashboard.</h1>
           <p>Please check your connection and try again.</p>
@@ -217,14 +252,6 @@ function CustomerDashboardPage({
           >
             Try again
           </button>
-
-          <button
-            className="customer-dashboard-signout"
-            type="button"
-            onClick={onLogout}
-          >
-            Sign Out
-          </button>
         </div>
       </main>
     )
@@ -234,7 +261,7 @@ function CustomerDashboardPage({
     <main className="customer-dashboard">
       <header className="customer-dashboard-header">
         <div>
-          <p className="customer-dashboard-brand">TicketPilot</p>
+          <CustomerDashboardBrand />
           <h1>Welcome, {dashboard.customer.full_name}</h1>
           <p className="customer-dashboard-subtitle">
             Here's an overview of your support requests.

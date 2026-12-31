@@ -1,0 +1,38 @@
+
+.customer-dashboard-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  margin: 0 0 14px;
+  color: #2563eb;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  text-transform: none;
+  transition: color 150ms ease;
+}
+
+.customer-dashboard-brand:hover {
+  color: #1d4ed8;
+}
+
+.customer-dashboard-brand:focus-visible {
+  outline: 3px solid rgb(37 99 235 / 30%);
+  outline-offset: 4px;
+  border-radius: 5px;
+}
+
+.customer-dashboard-brand-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 750;
+  background: #2563eb;
+  border-radius: 10px;
+}

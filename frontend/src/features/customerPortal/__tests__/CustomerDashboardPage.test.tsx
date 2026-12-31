@@ -1,6 +1,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import {
   createCustomerTicket,
   getCustomerDashboard,
@@ -78,10 +79,12 @@ describe('CustomerDashboardPage', () => {
 
   function renderDashboard() {
     return render(
-      <CustomerDashboardPage
-        accessToken="customer-access-token"
-        onLogout={vi.fn()}
-      />,
+      <MemoryRouter>
+        <CustomerDashboardPage
+          accessToken="customer-access-token"
+          onLogout={vi.fn()}
+        />
+      </MemoryRouter>,
     )
   }
 
@@ -119,6 +122,18 @@ describe('CustomerDashboardPage', () => {
     expect(getCustomerDashboard).toHaveBeenCalledWith(
       'customer-access-token',
     )
+  })
+
+  it('provides a navigation link to the public homepage', async () => {
+    mockInitialDashboard()
+
+    renderDashboard()
+
+    const homeLink = await screen.findByRole('link', {
+      name: /ticketpilot home/i,
+    })
+
+    expect(homeLink).toHaveAttribute('href', '/')
   })
 
   it('displays recent ticket summaries without exposing descriptions', async () => {
@@ -161,10 +176,12 @@ describe('CustomerDashboardPage', () => {
     const onLogout = vi.fn()
 
     render(
-      <CustomerDashboardPage
-        accessToken="customer-access-token"
-        onLogout={onLogout}
-      />,
+      <MemoryRouter>
+        <CustomerDashboardPage
+          accessToken="customer-access-token"
+          onLogout={onLogout}
+        />
+      </MemoryRouter>,
     )
 
     await screen.findByRole('heading', { name: 'Welcome, Jane Doe' })

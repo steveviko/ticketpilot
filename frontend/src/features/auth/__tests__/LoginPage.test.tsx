@@ -1,5 +1,5 @@
-
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginPage from '../LoginPage'
 import { login } from '../../../api/auth'
@@ -14,7 +14,11 @@ describe('LoginPage', () => {
   })
 
   it('displays the login form', () => {
-    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <LoginPage onLoginSuccess={vi.fn()} />
+      </MemoryRouter>,
+    )
 
     expect(
       screen.getByRole('heading', { name: /welcome back/i }),
@@ -28,6 +32,16 @@ describe('LoginPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('provides navigation to the homepage', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LoginPage onLoginSuccess={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(container.querySelector('a[href="/"]')).toBeInTheDocument()
+  })
+
   it('submits the email and password', async () => {
     vi.mocked(login).mockResolvedValue({
       access_token: 'test-access-token',
@@ -36,7 +50,11 @@ describe('LoginPage', () => {
 
     const onLoginSuccess = vi.fn()
 
-    render(<LoginPage onLoginSuccess={onLoginSuccess} />)
+    render(
+      <MemoryRouter>
+        <LoginPage onLoginSuccess={onLoginSuccess} />
+      </MemoryRouter>,
+    )
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'agent@example.com' },
@@ -63,7 +81,11 @@ describe('LoginPage', () => {
       new Error('Invalid email or password.'),
     )
 
-    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <LoginPage onLoginSuccess={vi.fn()} />
+      </MemoryRouter>,
+    )
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'agent@example.com' },

@@ -1,5 +1,5 @@
-
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CustomerRegistrationPage from '../CustomerRegistrationPage'
 import { registerCustomer } from '../../../api/auth'
@@ -15,7 +15,9 @@ describe('CustomerRegistrationPage', () => {
 
   it('displays the customer registration form', () => {
     render(
-      <CustomerRegistrationPage onRegistrationSuccess={vi.fn()} />,
+      <MemoryRouter>
+        <CustomerRegistrationPage onRegistrationSuccess={vi.fn()} />
+      </MemoryRouter>,
     )
 
     expect(
@@ -32,6 +34,20 @@ describe('CustomerRegistrationPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('provides navigation to customer sign-in and the homepage', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <CustomerRegistrationPage onRegistrationSuccess={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(
+      container.querySelector('a[href="/customer/login"]'),
+    ).toBeInTheDocument()
+
+    expect(container.querySelector('a[href="/"]')).toBeInTheDocument()
+  })
+
   it('submits customer registration details', async () => {
     vi.mocked(registerCustomer).mockResolvedValue({
       id: 1,
@@ -44,9 +60,11 @@ describe('CustomerRegistrationPage', () => {
     const onRegistrationSuccess = vi.fn()
 
     render(
-      <CustomerRegistrationPage
-        onRegistrationSuccess={onRegistrationSuccess}
-      />,
+      <MemoryRouter>
+        <CustomerRegistrationPage
+          onRegistrationSuccess={onRegistrationSuccess}
+        />
+      </MemoryRouter>,
     )
 
     fireEvent.change(screen.getByLabelText(/full name/i), {
@@ -91,7 +109,9 @@ describe('CustomerRegistrationPage', () => {
     })
 
     render(
-      <CustomerRegistrationPage onRegistrationSuccess={vi.fn()} />,
+      <MemoryRouter>
+        <CustomerRegistrationPage onRegistrationSuccess={vi.fn()} />
+      </MemoryRouter>,
     )
 
     fireEvent.change(screen.getByLabelText(/full name/i), {
@@ -125,7 +145,9 @@ describe('CustomerRegistrationPage', () => {
     )
 
     render(
-      <CustomerRegistrationPage onRegistrationSuccess={vi.fn()} />,
+      <MemoryRouter>
+        <CustomerRegistrationPage onRegistrationSuccess={vi.fn()} />
+      </MemoryRouter>,
     )
 
     fireEvent.change(screen.getByLabelText(/full name/i), {

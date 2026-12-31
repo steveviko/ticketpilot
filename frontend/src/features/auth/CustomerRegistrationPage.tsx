@@ -1,9 +1,11 @@
 
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import {
   registerCustomer,
   type CustomerRegistrationRequest,
 } from '../../api/auth'
+import './AuthNavigation.css'
 
 interface CustomerRegistrationPageProps {
   onRegistrationSuccess: () => void
@@ -49,10 +51,14 @@ function CustomerRegistrationPage({
   return (
     <main className="login-page">
       <section className="login-card">
-        <div className="login-brand">
-          <div className="brand-mark">T</div>
+        <Link
+          to="/"
+          className="login-brand login-brand-link"
+          aria-label="TicketPilot home"
+        >
+          <span className="brand-mark">T</span>
           <h1>TicketPilot</h1>
-        </div>
+        </Link>
 
         <div className="login-heading">
           <h2>Create Your Account</h2>
@@ -135,9 +141,20 @@ function CustomerRegistrationPage({
           </button>
         </form>
 
-        <p className="login-footer">
-          TicketPilot Customer Portal
-        </p>
+        <div className="login-footer auth-footer">
+          <span>TicketPilot Customer Portal</span>
+
+          <p>
+            Already have an account?{' '}
+            <Link to="/customer/login" className="auth-navigation-link">
+              Sign in
+            </Link>
+          </p>
+
+          <Link to="/" className="auth-home-link">
+            Back to Home
+          </Link>
+        </div>
       </section>
     </main>
   )

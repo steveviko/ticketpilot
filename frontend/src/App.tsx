@@ -196,12 +196,31 @@ function AppRoutes() {
       ) : customerAccessToken ? (
         <Routes>
           <Route
+            path="/"
+            element={<HomePage isCustomerAuthenticated />}
+          />
+
+          <Route
             path="/customer/dashboard"
             element={
               <CustomerDashboardPage
                 accessToken={customerAccessToken}
                 onLogout={handleCustomerLogout}
               />
+            }
+          />
+
+          <Route
+            path="/customer/login"
+            element={
+              <Navigate to="/customer/dashboard" replace />
+            }
+          />
+
+          <Route
+            path="/register"
+            element={
+              <Navigate to="/customer/dashboard" replace />
             }
           />
 

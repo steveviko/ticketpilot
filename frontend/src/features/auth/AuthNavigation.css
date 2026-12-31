@@ -1,0 +1,54 @@
+
+.login-brand-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.login-brand-link:hover {
+  color: inherit;
+}
+
+.login-brand-link:focus-visible {
+  outline: 3px solid rgb(37 99 235 / 30%);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+
+.auth-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  text-align: center;
+}
+
+.auth-footer p {
+  margin: 0;
+}
+
+.auth-navigation-link,
+.auth-home-link {
+  color: #2563eb;
+  font-weight: 650;
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.auth-navigation-link:hover,
+.auth-home-link:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+.auth-navigation-link:focus-visible,
+.auth-home-link:focus-visible {
+  outline: 3px solid rgb(37 99 235 / 25%);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.auth-home-link {
+  font-size: 13px;
+}

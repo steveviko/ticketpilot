@@ -1,6 +1,8 @@
 
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { login } from '../../api/auth'
+import './AuthNavigation.css'
 
 interface LoginPageProps {
   onLoginSuccess: (accessToken: string) => void
@@ -39,10 +41,14 @@ function LoginPage({ onLoginSuccess }: LoginPageProps) {
   return (
     <main className="login-page">
       <section className="login-card">
-        <div className="login-brand">
-          <div className="brand-mark">T</div>
+        <Link
+          to="/"
+          className="login-brand login-brand-link"
+          aria-label="TicketPilot home"
+        >
+          <span className="brand-mark">T</span>
           <h1>TicketPilot</h1>
-        </div>
+        </Link>
 
         <div className="login-heading">
           <h2>Welcome back</h2>
@@ -93,9 +99,13 @@ function LoginPage({ onLoginSuccess }: LoginPageProps) {
           </button>
         </form>
 
-        <p className="login-footer">
-          TicketPilot Support Workspace
-        </p>
+        <div className="login-footer auth-footer">
+          <span>TicketPilot Support Workspace</span>
+
+          <Link to="/" className="auth-home-link">
+            Back to Home
+          </Link>
+        </div>
       </section>
     </main>
   )
