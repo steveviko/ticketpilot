@@ -1,3 +1,4 @@
+
 name: TicketPilot CI
 
 on:
@@ -53,8 +54,23 @@ jobs:
       - name: Run Ruff lint checks
         run: ruff check backend
 
+      - name: Prepare backend test report directory
+        if: always()
+        run: mkdir -p reports
+
       - name: Run backend tests
-        run: python -m pytest backend/tests -v
+        run: |
+          python -m pytest backend/tests -v \
+            --junitxml=reports/backend-junit.xml
+
+      - name: Upload backend test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: reports/backend-junit.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
   frontend:
     name: Frontend checks
@@ -80,8 +96,21 @@ jobs:
       - name: Audit frontend dependencies
         run: npm audit
 
+      - name: Prepare frontend test report directory
+        if: always()
+        run: mkdir -p reports
+
       - name: Run frontend tests
         run: npm run test -- --run
+
+      - name: Upload frontend test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-report
+          path: frontend/reports/frontend-junit.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Run ESLint
         run: npm run lint
@@ -140,3 +169,101 @@ jobs:
 
       - name: Check model and database schema consistency
         run: alembic check
+
+  test-results:
+    name: Aggregate test results
+    runs-on: ubuntu-latest
+    needs:
+      - backend
+      - frontend
+    if: always()
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download backend test report
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-test-report
+          path: reports/backend
+
+      - name: Download frontend test report
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-test-report
+          path: reports/frontend
+
+      - name: Generate test badges
+        if: always()
+        run: |
+          python scripts/generate_test_badges.py \
+            --backend reports/backend/backend-junit.xml \
+            --frontend reports/frontend/frontend-junit.xml \
+            --output reports/badges
+
+      - name: Upload generated badges
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-badges
+          path: reports/badges/*.svg
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-test-badges:
+    name: Publish test badges
+    runs-on: ubuntu-latest
+    needs:
+      - test-results
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.test-results.result == 'success'
+    timeout-minutes: 5
+
+    permissions:
+      contents: write
+
+    concurrency:
+      group: ticketpilot-test-badge-publishing
+      cancel-in-progress: false
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download generated badges
+        uses: actions/download-artifact@v4
+        with:
+          name: test-badges
+          path: reports/badges
+
+      - name: Publish badges to dedicated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin badges >/dev/null 2>&1; then
+            git fetch origin badges
+            git checkout -B badges FETCH_HEAD
+          else
+            git checkout --orphan badges
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          cp reports/badges/*.svg .
+
+          git add backend-tests.svg frontend-tests.svg total-tests.svg
+
+          if git diff --cached --quiet; then
+            echo "Badge files have not changed."
+          else
+            git commit -m "chore: update automated test badges"
+            git push origin HEAD:badges
+          fi
