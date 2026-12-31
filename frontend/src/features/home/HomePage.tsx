@@ -2,7 +2,13 @@
 import { Link } from 'react-router-dom'
 import './HomePage.css'
 
-function HomePage() {
+interface HomePageProps {
+  isCustomerAuthenticated?: boolean
+}
+
+function HomePage({
+  isCustomerAuthenticated = false,
+}: HomePageProps) {
   return (
     <div className="home-page">
       <header className="home-header">
@@ -12,15 +18,28 @@ function HomePage() {
         </Link>
 
         <nav aria-label="Main navigation" className="home-navigation">
-          <Link to="/customer/login" className="home-sign-in">
-            Customer Sign In
-          </Link>
-          <Link to="/login" className="home-agent-sign-in">
-            Agent Sign In
-          </Link>
-          <Link to="/register" className="home-nav-cta">
-            Get Support
-          </Link>
+          {isCustomerAuthenticated ? (
+            <Link
+              to="/customer/dashboard"
+              className="home-nav-cta"
+            >
+              My Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link to="/customer/login" className="home-sign-in">
+                Customer Sign In
+              </Link>
+
+              <Link to="/login" className="home-agent-sign-in">
+                Agent Sign In
+              </Link>
+
+              <Link to="/register" className="home-nav-cta">
+                Get Support
+              </Link>
+            </>
+          )}
         </nav>
       </header>
 
@@ -39,13 +58,24 @@ function HomePage() {
             </p>
 
             <div className="home-hero-actions">
-              <Link to="/register" className="home-primary-cta">
-                Get Support
-              </Link>
+              {isCustomerAuthenticated ? (
+                <Link
+                  to="/customer/dashboard"
+                  className="home-primary-cta"
+                >
+                  Go to Dashboard
+                </Link>
+              ) : (
+                <>
+                  <Link to="/register" className="home-primary-cta">
+                    Get Support
+                  </Link>
 
-              <Link to="/customer/login" className="home-secondary-cta">
-                Sign In
-              </Link>
+                  <Link to="/customer/login" className="home-secondary-cta">
+                    Sign In
+                  </Link>
+                </>
+              )}
             </div>
           </div>
 
@@ -62,7 +92,7 @@ function HomePage() {
               <div className="home-card-ticket">
                 <span className="home-ticket-dot" />
                 Support request
-                <span className="home-ticket-arrow">ΓåÆ</span>
+                <span className="home-ticket-arrow">→</span>
               </div>
 
               <div className="home-card-footer">
@@ -119,7 +149,7 @@ function HomePage() {
           TicketPilot
         </Link>
         <p>Support that keeps things moving.</p>
-        <span>┬⌐ {new Date().getFullYear()} TicketPilot</span>
+        <span>© {new Date().getFullYear()} TicketPilot</span>
       </footer>
     </div>
   )

@@ -1,5 +1,5 @@
-
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CustomerLoginPage from '../CustomerLoginPage'
 import { loginCustomer } from '../../../api/auth'
@@ -14,7 +14,11 @@ describe('CustomerLoginPage', () => {
   })
 
   it('displays the customer login form', () => {
-    render(<CustomerLoginPage onLoginSuccess={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <CustomerLoginPage onLoginSuccess={vi.fn()} />
+      </MemoryRouter>,
+    )
 
     expect(
       screen.getByRole('heading', { name: /customer sign in/i }),
@@ -28,6 +32,17 @@ describe('CustomerLoginPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('provides navigation to registration and the homepage', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <CustomerLoginPage onLoginSuccess={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(container.querySelector('a[href="/register"]')).toBeInTheDocument()
+    expect(container.querySelector('a[href="/"]')).toBeInTheDocument()
+  })
+
   it('submits customer credentials and returns the access token', async () => {
     vi.mocked(loginCustomer).mockResolvedValue({
       access_token: 'customer-access-token',
@@ -36,7 +51,11 @@ describe('CustomerLoginPage', () => {
 
     const onLoginSuccess = vi.fn()
 
-    render(<CustomerLoginPage onLoginSuccess={onLoginSuccess} />)
+    render(
+      <MemoryRouter>
+        <CustomerLoginPage onLoginSuccess={onLoginSuccess} />
+      </MemoryRouter>,
+    )
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'customer@example.com' },
@@ -65,7 +84,11 @@ describe('CustomerLoginPage', () => {
       new Error('Invalid email or password.'),
     )
 
-    render(<CustomerLoginPage onLoginSuccess={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <CustomerLoginPage onLoginSuccess={vi.fn()} />
+      </MemoryRouter>,
+    )
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'customer@example.com' },
