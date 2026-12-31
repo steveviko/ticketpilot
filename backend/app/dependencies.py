@@ -1,4 +1,6 @@
+
 from collections.abc import Generator
+from dataclasses import dataclass
 from typing import Annotated
 
 import jwt
@@ -12,6 +14,14 @@ from backend.app.models.customer import Customer
 from backend.app.services.token_service import decode_access_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+@dataclass(frozen=True)
+class AssistantIdentity:
+    """Represent the authenticated identity accessing the AI assistant."""
+
+    role: str
+    account_id: int | None
 
 
 def get_session_factory(request: Request) -> sessionmaker[Session]:
@@ -30,6 +40,69 @@ def get_db(
         yield db
     finally:
         db.close()
+
+
+def get_assistant_identity(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> AssistantIdentity:
+    """Resolve public, customer, or agent identity for the AI assistant."""
+    unauthorized = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or missing authentication credentials.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    authorization = request.headers.get("Authorization")
+
+    # Requests without credentials are treated as public visitors.
+    if authorization is None:
+        return AssistantIdentity(role="public", account_id=None)
+
+    # If credentials are supplied, they must be a valid Bearer token.
+    scheme, separator, token = authorization.partition(" ")
+
+    if (
+        not separator
+        or scheme.lower() != "bearer"
+        or not token
+        or any(character.isspace() for character in token)
+    ):
+        raise unauthorized
+
+    try:
+        settings = AuthSettings()
+        payload = decode_access_token(token, settings)
+
+        account_type = payload["type"]
+        account_id = int(payload["sub"])
+
+    except (jwt.InvalidTokenError, KeyError, TypeError, ValueError):
+        raise unauthorized from None
+
+    if account_type == "agent":
+        agent = db.get(Agent, account_id)
+
+        if agent is None or not agent.is_active:
+            raise unauthorized
+
+        return AssistantIdentity(
+            role="agent",
+            account_id=agent.id,
+        )
+
+    if account_type == "customer":
+        customer = db.get(Customer, account_id)
+
+        if customer is None or customer.password_hash is None:
+            raise unauthorized
+
+        return AssistantIdentity(
+            role="customer",
+            account_id=customer.id,
+        )
+
+    raise unauthorized
 
 
 def get_current_agent(

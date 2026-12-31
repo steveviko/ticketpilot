@@ -20,6 +20,8 @@ import CustomersPage from './features/customers/CustomersPage'
 import CustomerDetailPage from './features/customers/CustomerDetailPage'
 import HomePage from './features/home/HomePage'
 import TriagePage from './features/triage/TriagePage'
+import AssistantWidget from './features/assistant/AssistantWidget'
+import type { AssistantRole } from './types/assistant'
 
 import './App.css'
 
@@ -175,71 +177,82 @@ function AppRoutes() {
     navigate('/customer/login')
   }
 
-  if (agentAccessToken) {
-    return (
-      <DashboardLayout
-        accessToken={agentAccessToken}
-        onLogout={handleAgentLogout}
-      />
-    )
-  }
+  const role: AssistantRole = agentAccessToken
+    ? 'agent'
+    : customerAccessToken
+      ? 'customer'
+      : 'public'
 
-  if (customerAccessToken) {
-    return (
-      <Routes>
-        <Route
-          path="/customer/dashboard"
-          element={
-            <CustomerDashboardPage
-              accessToken={customerAccessToken}
-              onLogout={handleCustomerLogout}
-            />
-          }
-        />
-
-        <Route
-          path="*"
-          element={<Navigate to="/customer/dashboard" replace />}
-        />
-      </Routes>
-    )
-  }
+  const assistantAccessToken =
+    agentAccessToken ?? customerAccessToken
 
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-
-      <Route
-        path="/login"
-        element={<LoginPage onLoginSuccess={handleAgentLogin} />}
-      />
-
-      <Route
-        path="/customer/login"
-        element={
-          <CustomerLoginPage onLoginSuccess={handleCustomerLogin} />
-        }
-      />
-
-      <Route
-        path="/register"
-        element={
-          <CustomerRegistrationPage
-            onRegistrationSuccess={handleCustomerRegistration}
+    <>
+      {agentAccessToken ? (
+        <DashboardLayout
+          accessToken={agentAccessToken}
+          onLogout={handleAgentLogout}
+        />
+      ) : customerAccessToken ? (
+        <Routes>
+          <Route
+            path="/customer/dashboard"
+            element={
+              <CustomerDashboardPage
+                accessToken={customerAccessToken}
+                onLogout={handleCustomerLogout}
+              />
+            }
           />
-        }
-      />
 
-      <Route
-        path="/customer/dashboard"
-        element={<Navigate to="/customer/login" replace />}
-      />
+          <Route
+            path="*"
+            element={<Navigate to="/customer/dashboard" replace />}
+          />
+        </Routes>
+      ) : (
+        <Routes>
+          <Route path="/" element={<HomePage />} />
 
-      <Route
-        path="*"
-        element={<Navigate to="/login" replace />}
+          <Route
+            path="/login"
+            element={<LoginPage onLoginSuccess={handleAgentLogin} />}
+          />
+
+          <Route
+            path="/customer/login"
+            element={
+              <CustomerLoginPage onLoginSuccess={handleCustomerLogin} />
+            }
+          />
+
+          <Route
+            path="/register"
+            element={
+              <CustomerRegistrationPage
+                onRegistrationSuccess={handleCustomerRegistration}
+              />
+            }
+          />
+
+          <Route
+            path="/customer/dashboard"
+            element={<Navigate to="/customer/login" replace />}
+          />
+
+          <Route
+            path="*"
+            element={<Navigate to="/login" replace />}
+          />
+        </Routes>
+      )}
+
+      <AssistantWidget
+        key={role}
+        role={role}
+        accessToken={assistantAccessToken}
       />
-    </Routes>
+    </>
   )
 }
 

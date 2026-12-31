@@ -310,3 +310,98 @@ describe('TicketPilot application shell', () => {
     ).toBeInTheDocument()
   })
 })
+
+  it('makes the global assistant available to public visitors', () => {
+    window.history.pushState({}, '', '/')
+
+    render(<App />)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /open ai assistant/i }),
+    )
+
+    expect(
+      screen.getByRole('region', {
+        name: /ticketpilot ai assistant/i,
+      }),
+    ).toBeInTheDocument()
+
+    expect(screen.getByText('General assistance')).toBeInTheDocument()
+  })
+
+  it('makes the customer assistant available after customer login', async () => {
+    vi.mocked(loginCustomer).mockResolvedValue({
+      access_token: 'customer-access-token',
+      token_type: 'bearer',
+    })
+
+    window.history.pushState({}, '', '/customer/login')
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secure-password' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    await waitFor(() => {
+      expect(loginCustomer).toHaveBeenCalledWith({
+        email: 'customer@example.com',
+        password: 'secure-password',
+      })
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /open ai assistant/i }),
+    )
+
+    expect(
+      screen.getByRole('region', {
+        name: /ticketpilot ai assistant/i,
+      }),
+    ).toBeInTheDocument()
+
+    expect(screen.getByText('Customer support')).toBeInTheDocument()
+  })
+
+  it('makes the agent assistant available after agent login', async () => {
+    vi.mocked(login).mockResolvedValue({
+      access_token: 'test-access-token',
+      token_type: 'bearer',
+    })
+
+    window.history.pushState({}, '', '/login')
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'agent@example.com' },
+    })
+
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secure-password' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    await screen.findByRole('navigation', {
+      name: /main navigation/i,
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /open ai assistant/i }),
+    )
+
+    expect(
+      screen.getByRole('region', {
+        name: /ticketpilot ai assistant/i,
+      }),
+    ).toBeInTheDocument()
+
+    expect(screen.getByText('Agent support')).toBeInTheDocument()
+  })
