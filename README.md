@@ -1,9 +1,11 @@
 # TicketPilot — AI-Powered Customer Support Agent
 
+
 [![TicketPilot CI](https://github.com/steveviko/ticketpilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/steveviko/ticketpilot/actions/workflows/ci.yml)
-![Backend Tests](https://img.shields.io/badge/backend_tests-316_passed-brightgreen)
-![Frontend Tests](https://img.shields.io/badge/frontend_tests-78_passed-brightgreen)
-![Total Tests](https://img.shields.io/badge/automated_tests-394_passed-brightgreen)
+![Backend Tests](https://raw.githubusercontent.com/steveviko/ticketpilot/badges/backend-tests.svg)
+![Frontend Tests](https://raw.githubusercontent.com/steveviko/ticketpilot/badges/frontend-tests.svg)
+![Total Tests](https://raw.githubusercontent.com/steveviko/ticketpilot/badges/total-tests.svg)
+
 
 TicketPilot is an AI-powered customer support application built to explore how Large Language Models (LLMs) can interact with application logic through function calling, retrieve structured information, and assist support agents with ticket triage.
 
@@ -297,17 +299,15 @@ Build the frontend:
 npm run build
 ```
 
-### Latest reported test results
+### Automated test reporting
 
-| Test suite | Result |
-|---|---:|
-| Backend | 316 passed |
-| Frontend | 78 passed |
-| **Total** | **394 passed** |
+The backend and frontend test counts above are generated automatically from JUnit XML reports produced by GitHub Actions.
 
-These are the latest local test results reported for this project. The GitHub Actions badge reflects the workflow status on the `main` branch; the numeric badges are manually maintained test-count labels.
+The badges display passed, failed, and skipped tests separately. The total badge combines both test suites.
 
-The Gemini service tests use mocked model responses to test function-calling behaviour without requiring live Gemini API requests.
+Badge data is published to the dedicated `badges` branch after pushes to `main`. Pull requests cannot publish or modify badge data.
+
+If a test report is unavailable, the corresponding badge displays that status instead of retaining an outdated passing count.
 
 ## Security Notes
 

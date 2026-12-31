@@ -18,6 +18,7 @@ __pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+reports/
 
 # Type checking and linting
 .mypy_cache/
