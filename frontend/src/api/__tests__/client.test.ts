@@ -1,6 +1,8 @@
-
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiRequest } from '../client'
+import {
+  ApiRequestError,
+  apiRequest,
+} from '../client'
 
 describe('apiRequest', () => {
   afterEach(() => {
@@ -64,5 +66,29 @@ describe('apiRequest', () => {
     ).rejects.toThrow(
       'Invalid or missing authentication credentials.',
     )
+  })
+
+  it('preserves the HTTP status code on API errors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: async () => ({
+          detail: 'Conversation not found.',
+        }),
+      }),
+    )
+
+    try {
+      await apiRequest('/api/v1/assistant/conversations', null)
+      throw new Error('Expected the request to fail')
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiRequestError)
+      expect(error).toMatchObject({
+        message: 'Conversation not found.',
+        status: 404,
+      })
+    }
   })
 })

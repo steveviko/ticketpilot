@@ -15,6 +15,7 @@ from backend.app.database import (
 )
 from backend.app.dependencies import get_current_agent
 from backend.app.models.agent import Agent
+from backend.app.routes.assistant import router as assistant_router
 from backend.app.routes.auth import router as auth_router
 from backend.app.routes.customers import router as customers_router
 from backend.app.routes.tickets import router as tickets_router
@@ -67,7 +68,7 @@ app.include_router(auth_router)
 app.include_router(tickets_router)
 app.include_router(customers_router)
 app.include_router(triage_router)
-
+app.include_router(assistant_router)
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)

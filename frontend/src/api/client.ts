@@ -1,9 +1,18 @@
-
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
 type ApiErrorResponse = {
   detail?: string
+}
+
+export class ApiRequestError extends Error {
+  status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiRequestError'
+    this.status = status
+  }
 }
 
 export async function apiRequest<T>(
@@ -23,13 +32,10 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${accessToken}`)
   }
 
-  const response = await fetch(
-    `${API_BASE_URL}${path}`,
-    {
-      ...options,
-      headers,
-    },
-  )
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  })
 
   if (!response.ok) {
     let message = `Request failed with status ${response.status}`
@@ -41,10 +47,10 @@ export async function apiRequest<T>(
         message = errorData.detail
       }
     } catch {
-      // Keep the default HTTP error message.
+      // Keep the default error message.
     }
 
-    throw new Error(message)
+    throw new ApiRequestError(message, response.status)
   }
 
   return response.json() as Promise<T>
