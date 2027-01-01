@@ -166,18 +166,55 @@ TOOL-SELECTION RULES
 - Identify the customer's main problem and requested resolution.
 - Select tools based on the customer's actual request, not incidental
   keywords.
-- A ticket may require more than one tool.
-- A refund request with an order ID requires classification and
-  refund eligibility checking.
-- A genuine order-status request with an order ID requires
-  classification and order-status lookup.
-- A software defect involving a tracking page does not automatically
-  require an order-status lookup.
-- You may call multiple relevant tools in one round when possible.
-- If a tool result reveals that another tool is needed, call it
-  in a subsequent round.
+
+REQUIRED SEQUENTIAL TOOL-CALLING WORKFLOW
+
+ROUND 1 — CLASSIFICATION
+
+- Your first tool-call round MUST contain ONLY
+  classify_ticket_category.
+- Provide the complete ticket subject and body to the classifier.
+- Do not call lookup_order_status in this round.
+- Do not call check_refund_eligibility in this round.
+- Do not combine classification with any other tool call.
+
+ROUND 2 — INDEPENDENT FOLLOW-UP DECISION
+
+- Wait until you receive the actual result from
+  classify_ticket_category.
+- Examine the classification result and the original ticket.
+- Independently decide whether another tool is necessary.
+- If the customer genuinely wants an order-status check and
+  provides an order ID, call lookup_order_status in this
+  subsequent round.
+- If the customer genuinely requests a refund and provides
+  an order ID, call check_refund_eligibility in this
+  subsequent round.
+- Do not call both tools unless the customer's actual request
+  requires both.
+- If no additional lookup is necessary, produce the final response
+  without another tool call.
+
+SUBSEQUENT ROUNDS
+
+- If a tool result reveals that another tool is needed, request
+  that tool in another subsequent round.
+- Wait for each tool result before deciding what to do next.
+- Never repeat a tool call when its result already provides
+  the information required.
 - Do not call unrelated tools.
 - Do not invent order information or tool results.
+
+ADDITIONAL CLASSIFICATION RULES
+
+- A ticket may require more than one tool.
+- A refund request with an order ID requires classification first,
+  followed by refund eligibility checking in a subsequent round.
+- A genuine order-status request with an order ID requires
+  classification first, followed by order-status lookup in a
+  subsequent round.
+- A software defect involving a tracking page does not automatically
+  require an order-status lookup.
 
 BOUNDARIES
 
@@ -540,6 +577,17 @@ class GeminiService:
                         "Gemini returned no response text."
                     )
 
+                logger.info(
+                    "Gemini returned final structured triage response "
+                    "after %d tool-call round(s). "
+                    "Tools executed: %s. Category: %s. "
+                    "Response length: %d characters.",
+                    tool_rounds,
+                    tools_called or "None",
+                    category or "Not classified",
+                    len(response_text),
+                )
+
                 return TriageResult(
                     category=category,
                     tools_called=tools_called,
@@ -549,8 +597,9 @@ class GeminiService:
 
             if tool_rounds >= self.max_tool_call_rounds:
                 logger.warning(
-                    "Maximum tool-call rounds reached (%s) "
-                    "during structured ticket triage.",
+                    "Maximum structured triage tool-call rounds reached "
+                    "(%d/%d). Stopping before executing additional tools.",
+                    tool_rounds,
                     self.max_tool_call_rounds,
                 )
 
@@ -565,6 +614,14 @@ class GeminiService:
                     safety_limit_reached=True,
                 )
 
+            logger.info(
+                "Structured triage: Gemini requested tool-call round "
+                "%d/%d with %d tool(s).",
+                tool_rounds + 1,
+                self.max_tool_call_rounds,
+                len(function_calls),
+            )
+
             history.append(model_content)
 
             function_response_parts = []
@@ -575,8 +632,10 @@ class GeminiService:
                 )
 
                 logger.info(
-                    "Executing structured triage function: "
-                    "name=%s arguments=%s",
+                    "Executing structured triage tool: "
+                    "round=%d/%d name=%s arguments=%s",
+                    tool_rounds + 1,
+                    self.max_tool_call_rounds,
                     function_call.name,
                     safe_arguments,
                 )
@@ -602,8 +661,10 @@ class GeminiService:
                         category = tool_output
 
                 logger.info(
-                    "Structured triage function completed: "
-                    "name=%s result=%s",
+                    "Structured triage tool completed: "
+                    "round=%d/%d name=%s result=%s",
+                    tool_rounds + 1,
+                    self.max_tool_call_rounds,
                     function_call.name,
                     _safe_tool_result(function_response.response),
                 )
@@ -622,3 +683,10 @@ class GeminiService:
             )
 
             tool_rounds += 1
+
+            logger.info(
+                "Structured triage tool-call round %d/%d completed. "
+                "Sending tool results back to Gemini.",
+                tool_rounds,
+                self.max_tool_call_rounds,
+            )

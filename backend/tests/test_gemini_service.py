@@ -862,7 +862,9 @@ def test_triage_ticket_stops_after_maximum_tool_call_rounds(caplog):
     )
 
     response = service.triage_ticket(
-        "My payment was deducted twice."
+        "My parcel is delayed, the tracking page crashes, "
+        "and I cannot tell whether the order has shipped. "
+        "Please investigate the tracking-page failure."
     )
 
     assert response == (
